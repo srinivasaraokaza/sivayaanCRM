@@ -7,6 +7,21 @@ Seeded on first run from `Healthcare_Market_Intelligence_Executive_Report_v1.xls
     cd api && dotnet run          # http://localhost:5100 (creates crm.db and seeds it)
     cd web && npm install && npm run dev   # http://localhost:5173 (proxies /api to the API)
 
+## Deploy (UI on Cloudflare Pages, API on IIS port 6081)
+**API (Windows VM, IIS)**
+1. On the VM install the **ASP.NET Core 10 Hosting Bundle**, then restart IIS (`iisreset`).
+2. Build: `cd api && dotnet publish -c Release -o ..\publish\api`, then copy `publish\api` to the VM (e.g. `C:\inetpub\sivayaan-crm-api`).
+3. In IIS create a site for that folder with an https binding on port **6081**. Set its app pool to *No Managed Code*.
+4. Give the app pool identity (`IIS AppPool\<pool name>`) **Modify** rights on the folder, because SQLite creates and writes `crm.db` there.
+5. In `appsettings.Production.json`, set `Cors:Origins` to the Cloudflare URL(s) (e.g. `https://crm.example.com`, `https://xxx.pages.dev`). `Database:Path` can point outside the site folder so redeploys don't touch the data.
+6. Open port 6081 in Windows Firewall and in the cloud VM's network rules.
+
+**UI (Cloudflare Pages)**
+- Root directory: `web`. Build command: `npm run build`. Output directory: `dist`.
+- Environment variable **`VITE_API_BASE`** = the public API URL, e.g. `https://api.example.com:6081`. It is baked in at build time, so redeploy after changing it.
+- `web/public/_redirects` sends deep links such as `/route` to `index.html`.
+- The page is served over https, so the API must be https too. Browsers block calls from an https page to an http API.
+
 ## Multiple products
 Leads and deals each belong to a **product**. Seeded products: HMS, Lorrywowner.com, COPs, ABPS, Geethvaweaves
 (edit or add more on the Products page). The sidebar product switcher filters the dashboard, leads, accounts,

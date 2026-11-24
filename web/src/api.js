@@ -1,5 +1,7 @@
+const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '')
+
 async function request(method, url, body) {
-  const res = await fetch(url, {
+  const res = await fetch(BASE + url, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -58,5 +60,5 @@ export const api = {
 
 export const money = (n) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
-export const dateStr = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
+export const dateStr = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'â€”')
 export const dateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')

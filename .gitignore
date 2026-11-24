@@ -6,3 +6,5 @@ dist/
 *.db-shm
 *.db-wal
 .vs/
+publish/
+web/.env.production

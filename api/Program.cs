@@ -7,8 +7,14 @@ builder.Services.AddControllers().AddJsonOptions(o =>
 {
     o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
 });
-builder.Services.AddDbContext<CrmDb>(o => o.UseSqlite(builder.Configuration.GetConnectionString("Crm") ?? "Data Source=crm.db"));
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().AllowAnyMethod()));
+// Relative SQLite paths resolve against the app folder (IIS may start the process elsewhere).
+var dbPath = builder.Configuration["Database:Path"] ?? "crm.db";
+if (!Path.IsPathRooted(dbPath)) dbPath = Path.Combine(builder.Environment.ContentRootPath, dbPath);
+builder.Services.AddDbContext<CrmDb>(o => o.UseSqlite(builder.Configuration.GetConnectionString("Crm") ?? $"Data Source={dbPath}"));
+
+// Allowed browser origins (the Cloudflare Pages URL in production) come from Cors:Origins.
+var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173", "http://127.0.0.1:5173"];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
