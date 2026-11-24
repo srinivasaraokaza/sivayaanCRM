@@ -1,4 +1,5 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Dashboard from './pages/Dashboard.jsx'
 import Leads from './pages/Leads.jsx'
 import Accounts from './pages/Accounts.jsx'
@@ -32,26 +33,92 @@ const globalLinks = [
   ['/products', 'Products'],
 ]
 
+// Bottom tab bar on phones: the pages a field salesperson uses most.
+const tabLinks = [
+  ['/', 'Home', '⌂'],
+  ['/followups', 'Follow-ups', '☑'],
+  ['/route', 'Route', '⌖'],
+  ['/leads', 'Leads', '☰'],
+]
+
 const Item = ({ to, label }) => (
   <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>{label}</NavLink>
 )
 
+// On phones each table row is shown as a card; label every cell with its column heading.
+function useTableLabels(ref) {
+  useEffect(() => {
+    const root = ref.current
+    if (!root) return
+    const label = () => {
+      root.querySelectorAll('.tbl-wrap table').forEach((t) => {
+        const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim())
+        if (!heads.length) return
+        t.querySelectorAll('tbody tr').forEach((tr) => {
+          let i = 0
+          for (const td of tr.children) {
+            const h = heads[i] ?? ''
+            if (td.getAttribute('data-label') !== h) td.setAttribute('data-label', h)
+            i += td.colSpan || 1
+          }
+        })
+      })
+    }
+    label()
+    const obs = new MutationObserver(label)
+    obs.observe(root, { childList: true, subtree: true })
+    return () => obs.disconnect()
+  }, [ref])
+}
+
+function ProductSelect({ meta, productId, product, setProductId }) {
+  return (
+    <select aria-label="Viewing product" value={productId} onChange={(e) => setProductId(e.target.value)} style={{ borderLeft: `4px solid ${product?.color ?? 'transparent'}` }}>
+      <option value="">All products</option>
+      {meta.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+  )
+}
+
 export default function App() {
-  const { meta, productId, product, setProductId } = useProduct()
+  const productCtx = useProduct()
+  const [navOpen, setNavOpen] = useState(false)
+  const { pathname } = useLocation()
+  const mainRef = useRef(null)
+  useTableLabels(mainRef)
+
+  // Start each page at the top.
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => {
+    document.body.classList.toggle('nav-open', navOpen)
+    const h = (e) => e.key === 'Escape' && setNavOpen(false)
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [navOpen])
+
   return (
     <div className="shell">
-      <nav className="side">
-        <h1>Sivayaan CRM</h1>
-        <small>Sales across all products</small>
+      <header className="topbar">
+        <button className="icon-btn" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>☰</button>
+        <span className="brand">Sivayaan CRM</span>
+        <ProductSelect {...productCtx} />
+      </header>
+
+      {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} />}
+      <nav className={`side ${navOpen ? 'open' : ''}`} aria-label="Main menu" onClick={(e) => e.target.closest('a') && setNavOpen(false)}>
+        <div className="side-head">
+          <div>
+            <h1>Sivayaan CRM</h1>
+            <small>Sales across all products</small>
+          </div>
+          <button className="icon-btn close" aria-label="Close menu" onClick={() => setNavOpen(false)}>×</button>
+        </div>
 
         <div className="section">
           <div className="section-title">Sales</div>
           <label className="pick">
             Viewing product
-            <select value={productId} onChange={(e) => setProductId(e.target.value)} style={{ borderLeft: `4px solid ${product?.color ?? 'transparent'}` }}>
-              <option value="">All products</option>
-              {meta.products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <ProductSelect {...productCtx} />
           </label>
           {productLinks.map(([to, label]) => <Item key={to} to={to} label={label} />)}
         </div>
@@ -61,7 +128,8 @@ export default function App() {
           {globalLinks.map(([to, label]) => <Item key={to} to={to} label={label} />)}
         </div>
       </nav>
-      <main className="main">
+
+      <main className="main" ref={mainRef}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/leads" element={<Leads />} />
@@ -78,6 +146,15 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+
+      <nav className="tabbar" aria-label="Quick links">
+        {tabLinks.map(([to, label, ico]) => (
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
+            <span className="ico" aria-hidden="true">{ico}</span>{label}
+          </NavLink>
+        ))}
+        <button onClick={() => setNavOpen(true)} aria-label="More pages"><span className="ico" aria-hidden="true">⋯</span>More</button>
+      </nav>
     </div>
   )
 }

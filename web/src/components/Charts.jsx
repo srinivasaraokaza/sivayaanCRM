@@ -5,9 +5,9 @@ export function BarList({ rows, fmt = (v) => v, empty = 'No data yet.' }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   return rows.map((r) => (
     <div className="bar" key={r.label} title={r.sub ? `${r.label}: ${r.sub}` : r.label}>
-      <div className="lbl" style={{ width: 120 }}>{r.label}</div>
+      <div className="lbl">{r.label}</div>
       <div className="track"><div className="fill" style={{ width: `${(r.value / max) * 100}%` }} /></div>
-      <div className="v" style={{ width: 'auto', minWidth: 70 }}>{r.sub ?? fmt(r.value)}</div>
+      <div className="v">{r.sub ?? fmt(r.value)}</div>
     </div>
   ))
 }

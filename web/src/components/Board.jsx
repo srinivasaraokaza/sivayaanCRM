@@ -46,7 +46,8 @@ export default function Board({ refreshKey = 0, onChanged }) {
         <label className="muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <input type="checkbox" checked={bulkOnly} onChange={(e) => setBulkOnly(e.target.checked)} /> Bulk deals only (2+ units)
         </label>
-        <span className="muted" style={{ marginLeft: 'auto' }}>
+        <span className="muted">
+          <span className="muted touch-only" style={{ fontSize: 12 }}>Tap a deal to change its stage; swipe sideways for more stages.</span>
           {open.length} open · {units} units · {money(open.reduce((s, d) => s + d.value, 0))} · weighted {money(open.reduce((s, d) => s + (d.value * d.closeProbability) / 100, 0))}
         </span>
       </div>
