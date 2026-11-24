@@ -8,3 +8,4 @@ dist/
 .vs/
 publish/
 web/.env.production
+deploy/

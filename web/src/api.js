@@ -1,4 +1,5 @@
-const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '')
+// API address: /config.js (editable after deploy) wins, then VITE_API_BASE at build time, else same origin.
+const BASE = (window.CRM_CONFIG?.apiBase || import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '')
 
 async function request(method, url, body) {
   const res = await fetch(BASE + url, {

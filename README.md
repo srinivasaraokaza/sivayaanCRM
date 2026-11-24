@@ -7,20 +7,27 @@ Seeded on first run from `Healthcare_Market_Intelligence_Executive_Report_v1.xls
     cd api && dotnet run          # http://localhost:5100 (creates crm.db and seeds it)
     cd web && npm install && npm run dev   # http://localhost:5173 (proxies /api to the API)
 
-## Deploy (UI on Cloudflare Pages, API on IIS port 6081)
+## Deploy
+UI: https://crm.sivayaantechnologies.com (Cloudflare Pages). API: https://crmapi.sivayaantechnologies.com (IIS on the VM, port 6081).
+
+Build both packages: `powershell -ExecutionPolicy Bypass -File .\build.ps1`. This writes `deploy\sivayaan-crm-web.zip` and `deploy\sivayaan-crm-api.zip`.
+
 **API (Windows VM, IIS)**
 1. On the VM install the **ASP.NET Core 10 Hosting Bundle**, then restart IIS (`iisreset`).
-2. Build: `cd api && dotnet publish -c Release -o ..\publish\api`, then copy `publish\api` to the VM (e.g. `C:\inetpub\sivayaan-crm-api`).
-3. In IIS create a site for that folder with an https binding on port **6081**. Set its app pool to *No Managed Code*.
+2. Unzip `sivayaan-crm-api.zip` into the site folder, e.g. `C:\inetpub\sivayaan-crm-api`. To update later, stop the site first and keep the existing `crm.db`.
+3. In IIS, point the site at that folder, bound to port **6081** (host name `crmapi.sivayaantechnologies.com`). Set its app pool to *No Managed Code*.
 4. Give the app pool identity (`IIS AppPool\<pool name>`) **Modify** rights on the folder, because SQLite creates and writes `crm.db` there.
-5. In `appsettings.Production.json`, set `Cors:Origins` to the Cloudflare URL(s) (e.g. `https://crm.example.com`, `https://xxx.pages.dev`). `Database:Path` can point outside the site folder so redeploys don't touch the data.
-6. Open port 6081 in Windows Firewall and in the cloud VM's network rules.
+5. `appsettings.Production.json` lists the allowed browser origins (`Cors:Origins`), currently `https://crm.sivayaantechnologies.com`. `Database:Path` can point outside the site folder so redeploys never touch the data.
+6. The API must be reachable over **https** at the URL in `config.js`. Browsers block calls from the https UI to an http API.
+   - If the `crmapi` DNS record is proxied by Cloudflare (orange cloud), Cloudflare connects to the VM on port 443 by default. Use an Origin Rule to send it to 6081, or bind IIS on 443.
+   - If the record is DNS-only, put `:6081` in `config.js` and use a certificate on the IIS binding.
+7. Open port 6081 in Windows Firewall and in the VM's network rules.
 
 **UI (Cloudflare Pages)**
-- Root directory: `web`. Build command: `npm run build`. Output directory: `dist`.
-- Environment variable **`VITE_API_BASE`** = the public API URL, e.g. `https://api.example.com:6081`. It is baked in at build time, so redeploy after changing it.
-- `web/public/_redirects` sends deep links such as `/route` to `index.html`.
-- The page is served over https, so the API must be https too. Browsers block calls from an https page to an http API.
+- Direct upload: Workers & Pages → Create → Pages → *Upload assets*, then drop in the contents of `sivayaan-crm-web.zip`. Add the custom domain `crm.sivayaantechnologies.com`.
+- Or connect the Git repo with root directory `web`, build command `npm run build` and output directory `dist`. Then set `apiBase` in `web/public/config.js`, or set `VITE_API_BASE`.
+- The API address is in **`config.js`** at the site root. Edit it and re-upload; no rebuild is needed.
+- `_redirects` sends deep links such as `/route` to `index.html`. `_headers` stops browsers caching `config.js` and `index.html`.
 
 ## Multiple products
 Leads and deals each belong to a **product**. Seeded products: HMS, Lorrywowner.com, COPs, ABPS, Geethvaweaves
