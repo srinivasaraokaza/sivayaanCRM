@@ -32,6 +32,9 @@ const qs = (params) => {
 }
 
 export const api = {
+  campaign: () => request('GET', '/api/campaign'),
+  setCampaignStart: (startDate) => request('PUT', '/api/campaign/start', { startDate }),
+  postponeFollowUps: (b) => request('POST', '/api/campaign/postpone', b),
   login: (username, password) => request('POST', '/api/auth/login', { username, password }),
   meta: () => request('GET', '/api/meta'),
   dashboard: (productId) => request('GET', `/api/dashboard${qs({ productId })}`),

@@ -170,3 +170,10 @@ public class Recommendation
     public string? Effort { get; set; }
     public string? Modules { get; set; }
 }
+
+/// <summary>Simple key/value application setting (e.g. the marketing campaign start date).</summary>
+public class Setting
+{
+    public string Key { get; set; } = "";
+    public string? Value { get; set; }
+}

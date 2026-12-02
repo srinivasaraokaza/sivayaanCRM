@@ -14,6 +14,7 @@ public class CrmDb(DbContextOptions<CrmDb> options) : DbContext(options)
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<Recommendation> Recommendations => Set<Recommendation>();
+    public DbSet<Setting> Settings => Set<Setting>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -34,6 +35,7 @@ public class CrmDb(DbContextOptions<CrmDb> options) : DbContext(options)
         b.Entity<Account>().HasIndex(a => a.Name);
         b.Entity<Account>().HasIndex(a => a.Opportunity);
         b.Entity<Deal>().Property(d => d.Value).HasConversion<double>();
+        b.Entity<Setting>().HasKey(x => x.Key);
     }
 }
 
@@ -67,6 +69,7 @@ public static class Seeder
         // EnsureCreated never alters an existing database, so add columns introduced after it was first created.
         AddColumnIfMissing(db, "Activities", "Outcome", "TEXT");
         AddColumnIfMissing(db, "Activities", "LeadId", "INTEGER");
+        db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"Settings\" (\"Key\" TEXT NOT NULL CONSTRAINT \"PK_Settings\" PRIMARY KEY, \"Value\" TEXT NULL)");
         if (!db.Products.Any())
         {
             db.Products.AddRange(
@@ -78,7 +81,7 @@ public static class Seeder
             db.SaveChanges();
         }
         var hmsId = db.Products.Where(p => p.Code == "HMS").Select(p => p.Id).First();
-        if (db.Accounts.Any() || !File.Exists(seedPath)) return;
+        if (db.Accounts.Any() || !File.Exists(seedPath)) { InitCampaign(db); return; }
         var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var items = JsonSerializer.Deserialize<List<SeedAcc>>(File.ReadAllText(seedPath), opts)!;
         foreach (var s in items)
@@ -102,6 +105,26 @@ public static class Seeder
                 }]
             });
         }
+        db.SaveChanges();
+        InitCampaign(db);
+    }
+
+    public const string CampaignKey = "CampaignStart";
+    public static readonly DateTime DefaultCampaignStart = new(2026, 12, 2);
+
+    /// <summary>Follow-up offset (days after the campaign start) for a lead of the given priority.</summary>
+    public static int StartOffset(string? priority) => priority switch { "Critical" => 0, "High" => 3, "Medium" => 7, _ => 14 };
+
+    /// <summary>Leads nobody has worked on yet (seeded from the workbook): their plan moves with the campaign start date.</summary>
+    public static IQueryable<Lead> NotStarted(CrmDb db) =>
+        db.Leads.Where(l => l.Status == "New" && l.Visits == 0 && l.LastContactDate == null && !l.Converted && l.Source == "Field visit");
+
+    /// <summary>First run with this feature: record the campaign start date and plan the untouched leads from it.</summary>
+    static void InitCampaign(CrmDb db)
+    {
+        if (db.Settings.Any(x => x.Key == CampaignKey)) return;
+        db.Settings.Add(new Setting { Key = CampaignKey, Value = DefaultCampaignStart.ToString("yyyy-MM-dd") });
+        foreach (var l in NotStarted(db).ToList()) l.FollowUpDate = DefaultCampaignStart.AddDays(StartOffset(l.Priority));
         db.SaveChanges();
     }
 }

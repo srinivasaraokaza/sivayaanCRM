@@ -98,3 +98,15 @@ a.card:hover { border-color: var(--brand); }
 .login-card button { padding: 10px; }
 .side .signout { position: absolute; bottom: 14px; left: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; }
 .side .signout small { margin: 0 4px; }
+
+/* Campaign plan */
+.ok { background: #e6f6ec; color: #17653a; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+.panel .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+.panel .row label, .panel label.check { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.panel label.check { flex-direction: row; align-items: center; margin-bottom: 10px; }
+.panel input[type=date] { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+
+/* Numbered pager */
+.pager { flex-wrap: wrap; }
+.pager .pages { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.pager .pages button { min-width: 34px; padding: 5px 8px; }

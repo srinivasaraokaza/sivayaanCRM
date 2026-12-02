@@ -24,11 +24,22 @@ export function Modal({ title, onClose, children }) {
 
 export function Pager({ page, pageSize, total, onPage }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
+  // Every page number up to 30 pages; beyond that the first, last and the pages around the current one.
+  const nums = []
+  for (let n = 1; n <= pages; n++) {
+    if (pages <= 30 || n === 1 || n === pages || Math.abs(n - page) <= 2) nums.push(n)
+    else if (nums[nums.length - 1] !== '…') nums.push('…')
+  }
   return (
     <div className="pager">
       <button disabled={page <= 1} onClick={() => onPage(page - 1)}>Prev</button>
-      <span>Page {page} of {pages} · {total} records</span>
+      <div className="pages">
+        {nums.map((n, i) => n === '…'
+          ? <span key={`gap${i}`} className="muted">{n}</span>
+          : <button key={n} className={n === page ? 'primary' : ''} aria-current={n === page ? 'page' : undefined} onClick={() => n !== page && onPage(n)}>{n}</button>)}
+      </div>
       <button disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+      <span className="muted">Page {page} of {pages} · {total} records</span>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import Import from './pages/Import.jsx'
 import RoutePlanner from './pages/RoutePlanner.jsx'
 import Reach from './pages/Reach.jsx'
 import Customers from './pages/Customers.jsx'
+import Campaign from './pages/Campaign.jsx'
 import FollowUpsPage from './pages/FollowUpsPage.jsx'
 import { useProduct } from './product.jsx'
 import { useAuth } from './AuthGate.jsx'
@@ -19,6 +20,7 @@ const productLinks = [
   ['/', 'Dashboard'],
   ['/leads', 'Leads'],
   ['/followups', "Today's follow-ups"],
+  ['/campaign', 'Campaign plan'],
   ['/reach', 'Digital reach'],
   ['/route', 'Route planner'],
   ['/pipeline', 'Pipeline'],
@@ -78,6 +80,7 @@ export default function App() {
           <Route path="/pipeline" element={<Pipeline />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/followups" element={<FollowUpsPage />} />
+          <Route path="/campaign" element={<Campaign />} />
           <Route path="/reach" element={<Reach />} />
           <Route path="/route" element={<RoutePlanner />} />
           <Route path="/import" element={<Import />} />
