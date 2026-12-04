@@ -108,6 +108,9 @@ public class Lead
     public string? CurrentSoftware { get; set; }
     public string? Competitor { get; set; }
     public bool Converted { get; set; }
+    public DateTime? QrScannedAt { get; set; } // first time the facility opened a WhatsApp chat from our QR code
+    public DateTime? WhatsAppConsentAt { get; set; } // when they agreed to receive WhatsApp updates (null = no consent, or withdrawn)
+    public string? ConsentSource { get; set; } // how consent was given or withdrawn, e.g. "Replied YES on WhatsApp"
 }
 
 public class Contact

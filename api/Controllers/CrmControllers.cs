@@ -293,7 +293,8 @@ public class LeadsController(CrmDb db) : ControllerBase
                 latitude = l.Account.Latitude, longitude = l.Account.Longitude,
                 opportunity = l.Account.Tier != null ? (int?)l.Account.Opportunity : null,
                 l.ProductId, product = l.Product!.Name, productColor = l.Product.Color,
-                l.Status, l.Priority, l.Source, l.CreatedAt, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Visits, l.Notes, l.Converted
+                l.Status, l.Priority, l.Source, l.CreatedAt, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Visits, l.Notes, l.Converted,
+                l.QrScannedAt, l.WhatsAppConsentAt
             }).ToListAsync();
         return new { total, page, pageSize, items };
     }

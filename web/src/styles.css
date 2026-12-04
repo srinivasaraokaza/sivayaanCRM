@@ -110,3 +110,12 @@ a.card:hover { border-color: var(--brand); }
 .pager { flex-wrap: wrap; }
 .pager .pages { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .pager .pages button { min-width: 34px; padding: 5px 8px; }
+
+/* WhatsApp QR codes */
+.qr-box { text-align: center; margin: 8px 0; }
+.qr-box img { display: block; margin: 0 auto 8px; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.qr-text { font-size: 12px; text-align: center; word-break: break-word; }
+.qr-status { font-size: 13px; margin: 10px 0; display: grid; gap: 4px; }
+.qr-ok { color: #17653a; }
+.flag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #eef2fb; color: var(--muted); margin: 2px 4px 0 0; white-space: nowrap; }
+.flag.good { background: #e6f6ec; color: #17653a; }

@@ -69,6 +69,9 @@ public static class Seeder
         // EnsureCreated never alters an existing database, so add columns introduced after it was first created.
         AddColumnIfMissing(db, "Activities", "Outcome", "TEXT");
         AddColumnIfMissing(db, "Activities", "LeadId", "INTEGER");
+        AddColumnIfMissing(db, "Leads", "QrScannedAt", "TEXT");
+        AddColumnIfMissing(db, "Leads", "WhatsAppConsentAt", "TEXT");
+        AddColumnIfMissing(db, "Leads", "ConsentSource", "TEXT");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS \"Settings\" (\"Key\" TEXT NOT NULL CONSTRAINT \"PK_Settings\" PRIMARY KEY, \"Value\" TEXT NULL)");
         if (!db.Products.Any())
         {

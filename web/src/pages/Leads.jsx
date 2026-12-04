@@ -5,6 +5,7 @@ import { Badge, ErrorBox, Modal, Pager, ProductTag, useDebounced, useLoad } from
 import { useProduct } from '../product.jsx'
 import { segmentsOf } from '../util.js'
 import MapLinks from '../components/MapLinks.jsx'
+import { LeadQrModal, WaFlags } from '../components/QrCode.jsx'
 
 const PRIORITIES = ['Critical', 'High', 'Medium', 'Low']
 
@@ -126,6 +127,7 @@ export default function Leads() {
   const [edit, setEdit] = useState(null)
   const [conv, setConv] = useState(null)
   const [adding, setAdding] = useState(false)
+  const [qr, setQr] = useState(null)
   const upd = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPage(1) }
   const today = new Date()
 
@@ -150,10 +152,11 @@ export default function Leads() {
                 <td><ProductTag name={l.product} color={l.productColor} /></td>
                 <td>{l.source ?? <span className="muted">—</span>}</td>
                 <td><Badge v={l.priority} /></td>
-                <td><Badge v={l.status} /></td>
+                <td><Badge v={l.status} /><div><WaFlags qrScannedAt={l.qrScannedAt} whatsAppConsentAt={l.whatsAppConsentAt} /></div></td>
                 <td style={{ color: l.followUpDate && new Date(l.followUpDate) < today ? 'var(--bad)' : undefined }}>{dateStr(l.followUpDate)}</td>
                 <td style={{ maxWidth: 260 }}>{l.nextAction}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
+                  <button className="sm" onClick={() => setQr(l.id)} title="Show a WhatsApp QR code for this facility to scan">QR</button>{' '}
                   <button className="sm" onClick={() => setEdit(l)}>Edit</button>{' '}
                   <button className="sm primary" onClick={() => setConv(l)}>Convert</button>
                 </td>
@@ -164,6 +167,7 @@ export default function Leads() {
         </table>
       </div>
       {data && <Pager page={page} pageSize={25} total={data.total} onPage={setPage} />}
+      {qr && <LeadQrModal leadId={qr} onClose={() => setQr(null)} onChanged={reload} />}
       {adding && <NewLeadModal onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload() }} />}
       {edit && <EditLead lead={edit} statuses={meta.leadStatuses} sources={meta.leadSources} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />}
       {conv && <ConvertLead lead={conv} product={meta.products.find((p) => p.id === conv.productId)} onClose={() => setConv(null)} onDone={() => { setConv(null); reload() }} />}

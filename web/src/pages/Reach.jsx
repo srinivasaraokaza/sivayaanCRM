@@ -4,6 +4,7 @@ import { api, dateStr } from '../api'
 import { Badge, ErrorBox, Pager, ProductTag, useDebounced, useLoad } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { waLink } from '../util.js'
+import { LeadQrModal, WaFlags } from '../components/QrCode.jsx'
 
 const PRIORITIES = ['Critical', 'High', 'Medium', 'Low']
 
@@ -24,6 +25,7 @@ export default function Reach() {
   const [page, setPage] = useState(1)
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(null)
+  const [qr, setQr] = useState(null)
   const search = useDebounced(q)
   const { data, error, loading, reload } = useLoad(
     () => api.reach({ channel, productId, search, priority, page, pageSize: 25 }),
@@ -74,7 +76,7 @@ export default function Reach() {
                   <td><Link to={`/accounts/${r.accountId}`}>{r.account}</Link><div className="muted">{[r.category, r.landmark].filter(Boolean).join(' · ')}</div></td>
                   <td><ProductTag name={r.product} color={r.productColor} /></td>
                   <td><Badge v={r.priority} /></td>
-                  <td><Badge v={r.status} /></td>
+                  <td><Badge v={r.status} /><div><WaFlags qrScannedAt={r.qrScannedAt} whatsAppConsentAt={r.whatsAppConsentAt} /></div></td>
                   <td>
                     {channel === 'email' ? r.email : `+91 ${r.whatsapp}`}
                     {(channel === 'email' ? r.emailContact : r.whatsappContact) && <div className="muted">{channel === 'email' ? r.emailContact : r.whatsappContact}</div>}
@@ -85,6 +87,7 @@ export default function Reach() {
                     {channel === 'email'
                       ? <a className="btn wa" style={{ background: 'var(--brand)', borderColor: 'var(--brand)' }} href={mailto(r)}>Send email</a>
                       : <a className="btn wa" href={link} target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>}{' '}
+                    <button className="sm" onClick={() => setQr(r.leadId)} title="Show a WhatsApp QR code for this facility to scan">QR</button>{' '}
                     <button className="sm" disabled={busy === r.leadId} onClick={() => sent(r)} title="Log that you contacted them and schedule the next follow-up in 3 days">Mark sent</button>
                   </td>
                 </tr>
@@ -101,6 +104,7 @@ export default function Reach() {
         </table>
       </div>
       {data && <Pager page={page} pageSize={25} total={data.total} onPage={setPage} />}
+      {qr && <LeadQrModal leadId={qr} onClose={() => setQr(null)} onChanged={reload} />}
     </>
   )
 }

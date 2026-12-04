@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api, money } from '../api'
 import { ErrorBox, Modal, ProductTag, useLoad } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
+import { FlyerQrModal, WhatsAppSettings } from '../components/QrCode.jsx'
 
 function ProductModal({ product, onClose, onSaved }) {
   const [f, setF] = useState(product ?? { code: '', name: '', industry: '', description: '', website: '', defaultDealValue: 0, color: '#1f4fd8', isActive: true })
@@ -45,6 +46,7 @@ export default function Products() {
   const { reloadMeta } = useProduct()
   const { data, error, reload } = useLoad(() => api.products(), [])
   const [modal, setModal] = useState(null)
+  const [flyer, setFlyer] = useState(null)
   const [err, setErr] = useState(null)
   const refresh = () => { setModal(null); reload(); reloadMeta() }
   const remove = async (p) => {
@@ -56,6 +58,7 @@ export default function Products() {
       <div className="head"><h2>Products</h2><button className="primary" onClick={() => setModal({})}>+ New product</button></div>
       <p className="muted">Every lead and deal belongs to a product. The sidebar switcher filters the whole CRM by product.</p>
       <ErrorBox error={err || error} />
+      <WhatsAppSettings />
       <div className="tbl-wrap">
         <table>
           <thead><tr><th>Product</th><th>Industry</th><th>Default deal</th><th>Leads</th><th>Deals</th><th>Status</th><th /></tr></thead>
@@ -67,6 +70,7 @@ export default function Products() {
                 <td className="num">{p.leads}</td><td className="num">{p.deals}</td>
                 <td>{p.isActive ? 'Active' : <span className="muted">Inactive</span>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
+                  <button className="sm" onClick={() => setFlyer(p)} title="QR code to print on this product's flyer">Flyer QR</button>{' '}
                   <button className="sm" onClick={() => setModal({ p })}>Edit</button>{' '}
                   <button className="sm danger" onClick={() => remove(p)}>Delete</button>
                 </td>
@@ -75,6 +79,7 @@ export default function Products() {
           </tbody>
         </table>
       </div>
+      {flyer && <FlyerQrModal product={flyer} onClose={() => setFlyer(null)} />}
       {modal && <ProductModal product={modal.p} onClose={() => setModal(null)} onSaved={refresh} />}
     </>
   )

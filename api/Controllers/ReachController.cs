@@ -29,7 +29,7 @@ public class ReachController(CrmDb db) : ControllerBase
             .Select(l => new
             {
                 l.Id, l.AccountId, account = l.Account!.Name, category = l.Account.Category ?? l.Account.Industry, landmark = l.Account.Landmark ?? l.Account.City,
-                product = l.Product!.Name, productColor = l.Product.Color, l.Priority, l.Status, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Source,
+                product = l.Product!.Name, productColor = l.Product.Color, l.Priority, l.Status, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Source, l.QrScannedAt, l.WhatsAppConsentAt,
                 phone = l.Account.Phone, email = l.Account.Email,
                 contacts = l.Account.Contacts.OrderByDescending(c => c.IsDecisionMaker).Select(c => new { c.Name, c.Phone, c.Email }).ToList()
             }).ToListAsync();
@@ -43,7 +43,7 @@ public class ReachController(CrmDb db) : ControllerBase
             var email = ce?.Email?.Trim() ?? (l.email != null && EmailRx.IsMatch(l.email.Trim()) ? l.email.Trim() : null);
             return new
             {
-                leadId = l.Id, l.AccountId, l.account, l.category, l.landmark, l.product, l.productColor, l.Priority, l.Status, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Source,
+                leadId = l.Id, l.AccountId, l.account, l.category, l.landmark, l.product, l.productColor, l.Priority, l.Status, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Source, l.QrScannedAt, l.WhatsAppConsentAt,
                 whatsapp = mobile, whatsappContact = cm?.Name, email, emailContact = ce?.Name,
                 hasLandline = mobile == null && !string.IsNullOrWhiteSpace(l.phone) || l.contacts.Any(c => !string.IsNullOrWhiteSpace(c.Phone))
             };

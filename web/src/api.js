@@ -73,6 +73,12 @@ export const api = {
   deleteDeal: (id) => request('DELETE', `/api/deals/${id}`),
   createActivity: (a) => request('POST', '/api/activities', a),
   deleteActivity: (id) => request('DELETE', `/api/activities/${id}`),
+  whatsappSettings: () => request('GET', '/api/whatsapp/settings'),
+  saveWhatsappSettings: (b) => request('PUT', '/api/whatsapp/settings', b),
+  leadQr: (id) => request('GET', `/api/whatsapp/lead/${id}/qr`),
+  flyerQr: (productId) => request('GET', `/api/whatsapp/flyer/${productId}`),
+  markQrScanned: (id, note) => request('POST', `/api/whatsapp/lead/${id}/scanned`, { note: note ?? null }),
+  setWhatsAppConsent: (id, b) => request('POST', `/api/whatsapp/lead/${id}/consent`, b),
 }
 
 export const money = (n) =>
