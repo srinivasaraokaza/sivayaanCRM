@@ -53,6 +53,24 @@ public class CampaignController(CrmDb db) : ControllerBase
         return Ok(new { startDate = newStart, moved });
     }
 
+    /// <summary>Start the campaign again from today: unworked leads are re-planned by priority and other overdue follow-ups move to today.</summary>
+    [HttpPost("reset")]
+    public async Task<object> Reset()
+    {
+        var today = Rules.Today();
+        var fresh = await Seeder.NotStarted(db).ToListAsync();
+        foreach (var l in fresh) l.FollowUpDate = today.AddDays(Seeder.StartOffset(l.Priority));
+        var freshIds = fresh.Select(l => l.Id).ToHashSet();
+        var overdue = (await db.Leads.Where(l => !l.Converted && l.Status != "Unqualified" && l.FollowUpDate < today).ToListAsync())
+            .Where(l => !freshIds.Contains(l.Id)).ToList();
+        foreach (var l in overdue) l.FollowUpDate = today;
+        var s = await db.Settings.FindAsync(Seeder.CampaignKey);
+        if (s is null) db.Settings.Add(new Setting { Key = Seeder.CampaignKey, Value = today.ToString("yyyy-MM-dd") });
+        else s.Value = today.ToString("yyyy-MM-dd");
+        await db.SaveChangesAsync();
+        return new { startDate = today, replanned = fresh.Count, overdueMoved = overdue.Count };
+    }
+
     public record Postpone(DateTime FromDate, int Days, int? ProductId = null);
 
     /// <summary>Push planned follow-ups dated on or after FromDate out by Days (e.g. a field engineer is on leave). Negative Days pulls them in.</summary>

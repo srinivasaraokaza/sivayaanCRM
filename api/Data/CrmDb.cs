@@ -69,6 +69,7 @@ public static class Seeder
         // EnsureCreated never alters an existing database, so add columns introduced after it was first created.
         AddColumnIfMissing(db, "Activities", "Outcome", "TEXT");
         AddColumnIfMissing(db, "Activities", "LeadId", "INTEGER");
+        AddColumnIfMissing(db, "Accounts", "ClosedAt", "TEXT");
         AddColumnIfMissing(db, "Leads", "QrScannedAt", "TEXT");
         AddColumnIfMissing(db, "Leads", "WhatsAppConsentAt", "TEXT");
         AddColumnIfMissing(db, "Leads", "ConsentSource", "TEXT");

@@ -162,6 +162,12 @@ export default function AccountDetail() {
       <div className="head">
         <div>
           <h2>{a.name}</h2>
+          {a.closedAt && (
+            <div className="err">
+              Business permanently closed on {dateStr(a.closedAt)}. It is left out of follow-ups, routes and digital reach.{' '}
+              <button className="sm" onClick={async () => { if (confirm(`Reopen ${a.name}?`)) { await api.reopenAccount(a.id); reload() } }}>Reopen</button>
+            </div>
+          )}
           <span className="muted">{[a.industry, a.category, a.landmark, a.city, a.phone, a.email].filter(Boolean).join(' · ')}</span>
           <div style={{ marginTop: 6 }}>
             <MapLinks latitude={a.latitude} longitude={a.longitude} name={a.name} area={a.landmark ?? a.city} />

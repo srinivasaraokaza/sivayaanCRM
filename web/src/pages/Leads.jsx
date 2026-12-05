@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, dateInput, dateStr } from '../api'
 import { Badge, ErrorBox, Modal, Pager, ProductTag, useDebounced, useLoad } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
-import { segmentsOf } from '../util.js'
+import { mapsLink, parseCoords, segmentsOf } from '../util.js'
 import MapLinks from '../components/MapLinks.jsx'
 import { LeadQrModal, WaFlags } from '../components/QrCode.jsx'
 
@@ -17,10 +17,32 @@ export function NewLeadModal({ accountId, accountName, onClose, onSaved }) {
   })
   const [err, setErr] = useState(null)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const [loc, setLoc] = useState('') // "lat, lng" or a pasted Google Maps link
+  const [locInfo, setLocInfo] = useState('')
+  const [locating, setLocating] = useState(false)
+  const coords = loc.trim() ? parseCoords(loc) : null
+  const locate = () => {
+    if (!navigator.geolocation) { setLocInfo('This browser cannot read the location. Paste a Google Maps link instead.'); return }
+    setLocating(true); setLocInfo('')
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocating(false)
+        setLoc(`${p.coords.latitude.toFixed(6)}, ${p.coords.longitude.toFixed(6)}`)
+        setLocInfo(`Location captured, accurate to about ${Math.round(p.coords.accuracy)} m.`)
+        setF((cur) => ({ ...cur, source: meta.leadSources.includes('Field visit') ? 'Field visit' : cur.source }))
+      },
+      (x) => {
+        setLocating(false)
+        setLocInfo(x.code === 1 ? 'Location permission is blocked. Allow it for this site in the browser settings.' : 'Could not get the location. Move to open sky and try again.')
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    )
+  }
   const submit = async (e) => {
     e.preventDefault()
+    if (loc.trim() && !coords) { setErr('Location not recognised. Use "latitude, longitude" or a full Google Maps link.'); return }
     try {
-      await api.createLead({ ...f, accountId, productId: Number(f.productId), followUpDate: f.followUpDate || null })
+      await api.createLead({ ...f, ...coords, accountId, productId: Number(f.productId), followUpDate: f.followUpDate || null })
       onSaved()
     } catch (x) { setErr(x.message) }
   }
@@ -40,6 +62,10 @@ export function NewLeadModal({ accountId, accountName, onClose, onSaved }) {
               <label>Phone<input value={f.phone} onChange={set('phone')} /></label>
               <label>Email<input type="email" value={f.email} onChange={set('email')} /></label>
             </div>
+            <button type="button" onClick={locate} disabled={locating}>{locating ? 'Getting location…' : 'Use my current location'}</button>
+            <label>Location (latitude, longitude or Google Maps link)<input value={loc} onChange={(e) => { setLoc(e.target.value); setLocInfo('') }} /></label>
+            {locInfo && <p className="muted">{locInfo}</p>}
+            {coords && <p><a href={mapsLink(coords.latitude, coords.longitude)} target="_blank" rel="noreferrer">Check on Google Maps</a></p>}
           </>
         )}
         <div className="row">

@@ -61,19 +61,20 @@ export default function VisitModal({ accountId, accountName, leads, leadId, onCl
         </div>
         {chosen && (
           <p className="muted" style={{ margin: '8px 0 12px' }}>
-            {chosen.status === 'Unqualified' ? 'Closes this lead (no more follow-ups).'
+            {chosen.code === 'SHUT_DOWN' ? 'Deactivates this business and closes all its open leads. It can be reopened from the account page.'
+              : chosen.status === 'Unqualified' ? 'Closes this lead (no more follow-ups).'
               : `${chosen.status ? `Lead moves to ${chosen.status} (never backwards). ` : 'Lead status stays as it is. '}${chosen.days ? `Follow-up suggested in ${chosen.days} day${chosen.days === 1 ? '' : 's'}.` : ''}`}
           </p>
         )}
 
         {chosen && (
           <>
-            <div className="row">
+            {chosen.code !== 'SHUT_DOWN' && <div className="row">
               <label>Next follow-up {chosen.days === 0 && '(optional — blank closes the lead)'}
                 <input type="date" value={f.followUpDate} onChange={set('followUpDate')} min={localDate(0)} />
               </label>
               <label>Next action<input value={f.nextAction} onChange={set('nextAction')} /></label>
-            </div>
+            </div>}
             {chosen.code === 'HAS_SOFTWARE' && <label>Software they use<input value={f.currentSoftware} onChange={set('currentSoftware')} placeholder="e.g. Practo, in-house" /></label>}
             <label>Notes — what they said{chosen.code === 'NOT_INTERESTED' ? ' (reason)' : ''}
               <textarea value={f.notes} onChange={set('notes')} placeholder="Questions asked, objections, who to call back…" />

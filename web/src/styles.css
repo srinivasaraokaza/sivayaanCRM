@@ -119,3 +119,6 @@ a.card:hover { border-color: var(--brand); }
 .qr-ok { color: #17653a; }
 .flag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #eef2fb; color: var(--muted); margin: 2px 4px 0 0; white-space: nowrap; }
 .flag.good { background: #e6f6ec; color: #17653a; }
+
+/* On phones the sign-out block follows the menu instead of floating over the page */
+@media (max-width: 800px) { .side .signout { position: static; width: 100%; } }

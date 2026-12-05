@@ -16,6 +16,7 @@ public static class Stages
         new("CLARIFY", "Requested clarification", "Contacted", 2, "Send the clarification they asked for", "warn"),
         new("NOT_AVAILABLE", "Decision maker not available", "Contacted", 1, "Revisit and meet the decision maker", "warn"),
         new("CLOSED", "Facility closed", null, 1, "Revisit when open", "warn"),
+        new("SHUT_DOWN", "Business permanently closed", "Unqualified", 0, null, "bad"),
         new("HAS_SOFTWARE", "Already using other software", "Contacted", 30, "Revisit later", "neutral"),
         new("NOT_INTERESTED", "Not interested", "Unqualified", 0, null, "bad"),
         new("OTHER", "Other", "Contacted", 3, null, "neutral"),
@@ -66,6 +67,7 @@ public class Account
     public string? CompetitivePosition { get; set; }
     public string? Summary { get; set; }
     public string? TopRecommendation { get; set; }
+    public DateTime? ClosedAt { get; set; } // business shut down: account is deactivated, history is kept
     public List<Recommendation> Recommendations { get; set; } = [];
     public List<Contact> Contacts { get; set; } = [];
     public List<Deal> Deals { get; set; } = [];

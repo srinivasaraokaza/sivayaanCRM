@@ -48,6 +48,10 @@ export default function Campaign() {
               Update start date
             </button>
           </div>
+          <button onClick={() => {
+            if (!window.confirm('Restart the plan from today? Unworked leads are re-planned by priority and overdue follow-ups move to today.')) return
+            run(async () => { const r = await api.resetCampaign(); return `Plan restarted from ${dateStr(r.startDate)}: ${r.replanned} unworked leads re-planned, ${r.overdueMoved} overdue follow-ups moved to today.` })
+          }}>Restart plan from today</button>
           <p className="muted">Changing the start date moves the plan of leads that have not been worked yet by the same number of days. Leads already visited or contacted keep their dates.</p>
         </div>
 

@@ -203,7 +203,7 @@ public class AccountsController(CrmDb db) : ControllerBase
         var items = await q.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).Select(a => new
         {
             a.Id, a.Name, a.Industry, a.Category, a.City, a.Landmark, a.Phone, a.Email, a.Website, a.Latitude, a.Longitude, a.Tier, a.Opportunity, a.OpportunityBand, a.DigitalMaturity, a.MaturityBand,
-            a.CompetitivePosition, a.TopRecommendation, deals = a.Deals.Count, contacts = a.Contacts.Count,
+            a.CompetitivePosition, a.TopRecommendation, a.ClosedAt, deals = a.Deals.Count, contacts = a.Contacts.Count,
             leadProducts = a.Leads.Select(l => l.ProductId).ToList(), dealProducts = a.Deals.Select(d => d.ProductId).ToList()
         }).ToListAsync();
         // SQLite cannot translate Union over correlated subqueries, so merge here.
@@ -213,7 +213,7 @@ public class AccountsController(CrmDb db) : ControllerBase
             items = items.Select(a => new
             {
                 a.Id, a.Name, a.Industry, a.Category, a.City, a.Landmark, a.Phone, a.Email, a.Website, a.Latitude, a.Longitude, a.Tier, a.Opportunity, a.OpportunityBand, a.DigitalMaturity,
-                a.MaturityBand, a.CompetitivePosition, a.TopRecommendation, a.deals, a.contacts, productIds = a.leadProducts.Union(a.dealProducts).ToList()
+                a.MaturityBand, a.CompetitivePosition, a.TopRecommendation, a.ClosedAt, a.deals, a.contacts, productIds = a.leadProducts.Union(a.dealProducts).ToList()
             })
         };
     }
@@ -239,6 +239,23 @@ public class AccountsController(CrmDb db) : ControllerBase
         db.Accounts.Add(a);
         await db.SaveChangesAsync();
         return Ok(new { a.Id });
+    }
+
+    /// <summary>Undo "permanently closed": the account and the leads it closed become active again, due today.</summary>
+    [HttpPost("{id}/reopen")]
+    public async Task<IActionResult> Reopen(string id)
+    {
+        var a = await db.Accounts.FindAsync(id);
+        if (a is null) return NotFound();
+        if (a.ClosedAt is null) return NoContent();
+        a.ClosedAt = null;
+        foreach (var l in await db.Leads.Where(x => x.AccountId == id && !x.Converted && x.Status == "Unqualified").ToListAsync())
+        {
+            l.Status = "Contacted"; l.FollowUpDate = Rules.Today(); l.NextAction = "Confirm the business is open";
+        }
+        db.Activities.Add(new Activity { AccountId = id, Type = "Note", Subject = "Business reopened", Date = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        return NoContent();
     }
 
     public record UpdateAccount(string? Name, string? Industry, string? Category, string? City, string? Landmark, string? Phone, string? Email, string? Website, double? Latitude, double? Longitude);
@@ -300,7 +317,7 @@ public class LeadsController(CrmDb db) : ControllerBase
     }
 
     public record NewLead(string? AccountId, string? Name, string? Phone, string? Email, string? City, string? Industry, int ProductId,
-        string? Source, string? Priority, string? NextAction, DateTime? FollowUpDate, string? Notes, string? ContactName);
+        string? Source, string? Priority, string? NextAction, DateTime? FollowUpDate, string? Notes, string? ContactName, double? Latitude = null, double? Longitude = null);
 
     /// <summary>Create a lead for an existing account, or create the account (and optional contact) in one step.</summary>
     [HttpPost]
@@ -308,6 +325,8 @@ public class LeadsController(CrmDb db) : ControllerBase
     {
         var product = await db.Products.FindAsync(r.ProductId);
         if (product is null) return BadRequest("Choose a product.");
+        if (r.Latitude is null != r.Longitude is null || r.Latitude is < -90 or > 90 || r.Longitude is < -180 or > 180)
+            return BadRequest("Enter a valid location (both latitude and longitude).");
         Account? acc;
         if (!string.IsNullOrEmpty(r.AccountId))
         {
@@ -328,6 +347,8 @@ public class LeadsController(CrmDb db) : ControllerBase
             if (!string.IsNullOrWhiteSpace(r.ContactName))
                 db.Contacts.Add(new Contact { AccountId = acc.Id, Name = r.ContactName.Trim(), Phone = r.Phone, Email = r.Email, IsDecisionMaker = true });
         }
+        // Save the captured location, without overwriting one the account already has.
+        if (r.Latitude is not null && acc.Latitude is null) { acc.Latitude = r.Latitude; acc.Longitude = r.Longitude; }
         if (await db.Leads.AnyAsync(l => l.AccountId == acc.Id && l.ProductId == product.Id && !l.Converted))
             return Conflict($"{acc.Name} already has an open {product.Name} lead.");
         var lead = new Lead
