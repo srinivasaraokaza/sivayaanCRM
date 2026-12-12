@@ -84,11 +84,25 @@ public class VisitsController(CrmDb db) : ControllerBase
             else
             {
                 // Same person met again: fill in any details we didn't have, never overwrite.
-                existing.Phone ??= phone; existing.Email ??= email;
+                if (string.IsNullOrWhiteSpace(existing.Phone)) existing.Phone = phone;
+                if (string.IsNullOrWhiteSpace(existing.Email)) existing.Email = email;
                 if (r.DecisionMaker == true) existing.IsDecisionMaker = true;
             }
         }
-        else if (email is not null && string.IsNullOrWhiteSpace(account.Email)) account.Email = email;
+        else if (phone is not null || email is not null)
+        {
+            // No name given: still keep the number / email. Fill the account's main contact if it has gaps, or create a contact if there is none.
+            var main = await db.Contacts.Where(c => c.AccountId == account.Id).OrderByDescending(c => c.IsDecisionMaker).ThenBy(c => c.Id).FirstOrDefaultAsync();
+            if (main is null) db.Contacts.Add(new Contact { AccountId = account.Id, Name = "Contact (name not recorded)", Phone = phone, Email = email });
+            else
+            {
+                if (phone is not null && string.IsNullOrWhiteSpace(main.Phone)) main.Phone = phone;
+                if (email is not null && string.IsNullOrWhiteSpace(main.Email)) main.Email = email;
+            }
+        }
+        // The facility's own phone / email stay as they are unless they were empty.
+        if (phone is not null && string.IsNullOrWhiteSpace(account.Phone)) account.Phone = phone;
+        if (email is not null && string.IsNullOrWhiteSpace(account.Email)) account.Email = email;
 
         await db.SaveChangesAsync();
         return Ok(new { outcome = outcome.Label, leadStatus = lead?.Status, followUpDate = followUp, nextAction = lead?.NextAction });

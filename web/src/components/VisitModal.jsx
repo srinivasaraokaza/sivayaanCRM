@@ -70,7 +70,7 @@ export default function VisitModal({ accountId, accountName, leads, leadId, onCl
         {chosen && (
           <>
             {chosen.code !== 'SHUT_DOWN' && <div className="row">
-              <label>Next follow-up {chosen.days === 0 && '(optional — blank closes the lead)'}
+              <label>Next follow-up {chosen.days === 0 && (chosen.status === 'Unqualified' ? '(optional — blank closes the lead)' : '(optional)')}
                 <input type="date" value={f.followUpDate} onChange={set('followUpDate')} min={localDate(0)} />
               </label>
               <label>Next action<input value={f.nextAction} onChange={set('nextAction')} /></label>

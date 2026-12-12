@@ -11,6 +11,8 @@ public static class Stages
         new("INTERESTED", "Interested", "Qualified", 3, "Follow up on their interest", "good"),
         new("DEMO", "Requested a demo", "Qualified", 2, "Schedule and give the demo", "good"),
         new("QUOTE", "Asked for pricing / quote", "Qualified", 2, "Send quotation", "good"),
+        new("SETUP_DONE", "Setup done", "Qualified", 2, "Confirm activation with the customer", "good"),
+        new("ACTIVATION", "Confirm activation", "Qualified", 0, null, "good"),
         new("FOLLOWUP", "Requested a follow-up", "Contacted", 7, "Follow up as requested", "warn"),
         new("DETAILS", "Requested more details", "Contacted", 2, "Send product details", "warn"),
         new("CLARIFY", "Requested clarification", "Contacted", 2, "Send the clarification they asked for", "warn"),
