@@ -1,12 +1,25 @@
-// API address: /config.js (editable after deploy) wins, then VITE_API_BASE at build time, else same origin.
-const BASE = (window.CRM_CONFIG?.apiBase || import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '')
+// Where the API lives. Empty in development (Vite proxies /api to localhost:5100); in production set VITE_API_URL at
+// build time, e.g. https://crmapi.sivayaantechnologies.com (no trailing slash). See web/.env.production.
+// /config.js (window.CRM_CONFIG.apiBase) overrides it after deployment, without a rebuild.
+const API_BASE = (window.CRM_CONFIG?.apiBase || import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+
+// Login token, kept in this browser only. Cleared on sign-out or when the API says it is no longer valid.
+const TOKEN_KEY = 'crm.token'
+export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || '' } catch { return '' } }
+export const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY) } catch { /* storage unavailable */ } }
+export const SIGNED_OUT = 'crm:signed-out'
 
 async function request(method, url, body) {
-  const res = await fetch(BASE + url, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  const token = getToken()
+  const headers = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(API_BASE + url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  if (res.status === 401 && url !== '/api/auth/login') {
+    setToken('')
+    window.dispatchEvent(new Event(SIGNED_OUT))
+    throw new Error('Your session has expired. Please sign in again.')
+  }
   if (!res.ok) throw new Error((await res.text()) || `${method} ${url} failed (${res.status})`)
   const text = await res.text()
   return text ? JSON.parse(text) : null
@@ -20,11 +33,18 @@ const qs = (params) => {
 }
 
 export const api = {
+  campaign: () => request('GET', '/api/campaign'),
+  setCampaignStart: (startDate) => request('PUT', '/api/campaign/start', { startDate }),
+  postponeFollowUps: (b) => request('POST', '/api/campaign/postpone', b),
+  resetCampaign: () => request('POST', '/api/campaign/reset'),
+  visitReport: (p) => request('GET', `/api/reports/visits${qs(p)}`),
+  login: (username, password) => request('POST', '/api/auth/login', { username, password }),
   meta: () => request('GET', '/api/meta'),
   dashboard: (productId) => request('GET', `/api/dashboard${qs({ productId })}`),
   accounts: (p) => request('GET', `/api/accounts${qs(p)}`),
   account: (id) => request('GET', `/api/accounts/${id}`),
   createAccount: (a) => request('POST', '/api/accounts', a),
+  reopenAccount: (id) => request('POST', `/api/accounts/${id}/reopen`),
   deleteAccount: (id) => request('DELETE', `/api/accounts/${id}`),
   reach: (p) => request('GET', `/api/reach${qs(p)}`),
   recordVisit: (b) => request('POST', '/api/visits', b),
@@ -57,6 +77,12 @@ export const api = {
   deleteDeal: (id) => request('DELETE', `/api/deals/${id}`),
   createActivity: (a) => request('POST', '/api/activities', a),
   deleteActivity: (id) => request('DELETE', `/api/activities/${id}`),
+  whatsappSettings: () => request('GET', '/api/whatsapp/settings'),
+  saveWhatsappSettings: (b) => request('PUT', '/api/whatsapp/settings', b),
+  leadQr: (id) => request('GET', `/api/whatsapp/lead/${id}/qr`),
+  flyerQr: (productId) => request('GET', `/api/whatsapp/flyer/${productId}`),
+  markQrScanned: (id, note) => request('POST', `/api/whatsapp/lead/${id}/scanned`, { note: note ?? null }),
+  setWhatsAppConsent: (id, b) => request('POST', `/api/whatsapp/lead/${id}/consent`, b),
 }
 
 export const money = (n) =>

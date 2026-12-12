@@ -94,7 +94,7 @@ export default function Accounts() {
           <tbody>
             {data?.items.map((a) => (
               <tr key={a.id}>
-                <td><Link to={`/accounts/${a.id}`}>{a.name}</Link><div className="muted">{[a.category, a.landmark ?? a.city].filter(Boolean).join(' · ')}</div>
+                <td><Link to={`/accounts/${a.id}`}>{a.name}</Link>{a.closedAt && <span className="flag"> Closed</span>}<div className="muted">{[a.category, a.landmark ?? a.city].filter(Boolean).join(' · ')}</div>
                   <MapLinks latitude={a.latitude} longitude={a.longitude} name={a.name} area={a.landmark ?? a.city} /></td>
                 <td>{a.industry}</td>
                 <td>{a.productIds.map((id) => byId[id] && <span key={id}><ProductTag name={byId[id].name} color={byId[id].color} />{' '}</span>)}</td>

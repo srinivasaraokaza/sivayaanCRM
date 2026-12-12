@@ -16,6 +16,7 @@ public static class Stages
         new("CLARIFY", "Requested clarification", "Contacted", 2, "Send the clarification they asked for", "warn"),
         new("NOT_AVAILABLE", "Decision maker not available", "Contacted", 1, "Revisit and meet the decision maker", "warn"),
         new("CLOSED", "Facility closed", null, 1, "Revisit when open", "warn"),
+        new("SHUT_DOWN", "Business permanently closed", "Unqualified", 0, null, "bad"),
         new("HAS_SOFTWARE", "Already using other software", "Contacted", 30, "Revisit later", "neutral"),
         new("NOT_INTERESTED", "Not interested", "Unqualified", 0, null, "bad"),
         new("OTHER", "Other", "Contacted", 3, null, "neutral"),
@@ -66,6 +67,7 @@ public class Account
     public string? CompetitivePosition { get; set; }
     public string? Summary { get; set; }
     public string? TopRecommendation { get; set; }
+    public DateTime? ClosedAt { get; set; } // business shut down: account is deactivated, history is kept
     public List<Recommendation> Recommendations { get; set; } = [];
     public List<Contact> Contacts { get; set; } = [];
     public List<Deal> Deals { get; set; } = [];
@@ -108,6 +110,9 @@ public class Lead
     public string? CurrentSoftware { get; set; }
     public string? Competitor { get; set; }
     public bool Converted { get; set; }
+    public DateTime? QrScannedAt { get; set; } // first time the facility opened a WhatsApp chat from our QR code
+    public DateTime? WhatsAppConsentAt { get; set; } // when they agreed to receive WhatsApp updates (null = no consent, or withdrawn)
+    public string? ConsentSource { get; set; } // how consent was given or withdrawn, e.g. "Replied YES on WhatsApp"
 }
 
 public class Contact
@@ -169,4 +174,11 @@ public class Recommendation
     public string? ExpectedImpact { get; set; }
     public string? Effort { get; set; }
     public string? Modules { get; set; }
+}
+
+/// <summary>Simple key/value application setting (e.g. the marketing campaign start date).</summary>
+public class Setting
+{
+    public string Key { get; set; } = "";
+    public string? Value { get; set; }
 }

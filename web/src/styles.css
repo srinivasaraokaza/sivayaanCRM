@@ -178,6 +178,40 @@ details summary { cursor: pointer; min-height: 32px; }
 .touch-only { display: block; }
 @media (hover: hover) and (pointer: fine) { .touch-only { display: none; } }
 
+/* Sign-in page and sidebar sign-out */
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f1b3d; padding: 16px; }
+.login-card { width: 100%; max-width: 340px; background: #fff; border-radius: 10px; padding: 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.login-card h1 { margin: 0; font-size: 22px; } .login-card p { margin: -8px 0 4px; }
+.login-card label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.login-card input { padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.login-card button { padding: 10px; }
+.side .signout { position: absolute; bottom: 14px; left: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; }
+.side .signout small { margin: 0 4px; }
+
+/* Campaign plan */
+.ok { background: #e6f6ec; color: #17653a; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+.panel .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+.panel .row label, .panel label.check { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.panel label.check { flex-direction: row; align-items: center; margin-bottom: 10px; }
+.panel input[type=date] { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+
+/* Numbered pager */
+.pager { flex-wrap: wrap; }
+.pager .pages { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.pager .pages button { min-width: 34px; padding: 5px 8px; }
+
+/* WhatsApp QR codes */
+.qr-box { text-align: center; margin: 8px 0; }
+.qr-box img { display: block; margin: 0 auto 8px; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.qr-text { font-size: 12px; text-align: center; word-break: break-word; }
+.qr-status { font-size: 13px; margin: 10px 0; display: grid; gap: 4px; }
+.qr-ok { color: #17653a; }
+.flag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #eef2fb; color: var(--muted); margin: 2px 4px 0 0; white-space: nowrap; }
+.flag.good { background: #e6f6ec; color: #17653a; }
+
+/* On phones the sign-out block follows the menu instead of floating over the page */
+@media (max-width: 959.98px) { .side .signout { position: static; width: 100%; margin-top: 8px; } }
+
 /* ---------- Tablet (>= 640px) ---------- */
 @media (min-width: 640px) {
   body { font-size: 14px; }
@@ -223,7 +257,8 @@ details summary { cursor: pointer; min-height: 32px; }
 @media (min-width: 960px) {
   .shell { display: flex; }
   .topbar, .tabbar, .scrim, .side .close { display: none; }
-  .side { position: sticky; top: 0; height: 100vh; width: 220px; flex-shrink: 0; transform: none; visibility: visible; transition: none; padding: 18px 12px; }
+  .side { position: sticky; top: 0; height: 100vh; width: 220px; flex-shrink: 0; transform: none; visibility: visible; transition: none; padding: 18px 12px; display: flex; flex-direction: column; }
+  .side .signout { position: static; margin: auto 0 0; padding-top: 12px; }
   .side .pick { display: block; }
   .side a { padding: 9px 12px; border-radius: 6px; }
   .main { flex: 1; padding: 24px 28px; }

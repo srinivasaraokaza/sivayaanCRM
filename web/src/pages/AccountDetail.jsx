@@ -6,6 +6,7 @@ import { useProduct } from '../product.jsx'
 import { segmentsOf } from '../util.js'
 import MapLinks from '../components/MapLinks.jsx'
 import VisitModal from '../components/VisitModal.jsx'
+import { LeadQrModal, WaFlags } from '../components/QrCode.jsx'
 import OutcomeBadge from '../components/OutcomeBadge.jsx'
 import { AccountModal } from './Accounts.jsx'
 import { NewLeadModal } from './Leads.jsx'
@@ -161,6 +162,12 @@ export default function AccountDetail() {
       <div className="head">
         <div>
           <h2>{a.name}</h2>
+          {a.closedAt && (
+            <div className="err">
+              Business permanently closed on {dateStr(a.closedAt)}. It is left out of follow-ups, routes and digital reach.{' '}
+              <button className="sm" onClick={async () => { if (confirm(`Reopen ${a.name}?`)) { await api.reopenAccount(a.id); reload() } }}>Reopen</button>
+            </div>
+          )}
           <span className="muted">{[a.industry, a.category, a.landmark, a.city, a.phone, a.email].filter(Boolean).join(' · ')}</span>
           <div style={{ marginTop: 6 }}>
             <MapLinks latitude={a.latitude} longitude={a.longitude} name={a.name} area={a.landmark ?? a.city} />
@@ -185,9 +192,11 @@ export default function AccountDetail() {
           {a.leads.length === 0 && <p className="muted">No leads for this account yet.</p>}
           {a.leads.map((l) => (
             <div className="rec" key={l.id}>
-              <ProductTag name={l.product.name} color={l.product.color} /> <Badge v={l.converted ? 'Converted' : l.status} /> <Badge v={l.priority} />
+              <ProductTag name={l.product.name} color={l.product.color} /> <Badge v={l.converted ? 'Converted' : l.status} /> <Badge v={l.priority} />{' '}
+              <WaFlags qrScannedAt={l.qrScannedAt} whatsAppConsentAt={l.whatsAppConsentAt} />
               <div className="muted">Follow-up {dateStr(l.followUpDate)}{l.source ? ` · ${l.source}` : ''}{l.visits ? ` · ${l.visits} visits` : ''}</div>
               {l.nextAction && <div>{l.nextAction}</div>}
+              {!l.converted && <button className="sm" onClick={() => setModal({ t: 'qr', leadId: l.id })} title="Show a WhatsApp QR code for this facility to scan">Show QR</button>}{' '}
               {!l.converted && <button className="sm danger" onClick={() => del(() => api.deleteLead(l.id), 'this lead')}>Delete</button>}
             </div>
           ))}
@@ -281,6 +290,7 @@ export default function AccountDetail() {
         <VisitModal accountId={a.id} accountName={a.name} leads={a.leads.filter((l) => !l.converted).map((l) => ({ id: l.id, product: l.product.name }))}
           onClose={() => setModal(null)} onSaved={done} />
       )}
+      {modal?.t === 'qr' && <LeadQrModal leadId={modal.leadId} onClose={done} onChanged={reload} />}
       {modal?.t === 'activity' && <ActivityModal accountId={a.id} onClose={() => setModal(null)} onSaved={done} />}
     </>
   )

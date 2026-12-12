@@ -61,6 +61,17 @@ public class VisitsController(CrmDb db) : ControllerBase
             }
         }
 
+        // A business that has shut down is deactivated: every open lead closes, whatever product it was for. History is kept.
+        if (outcome.Code == "SHUT_DOWN")
+        {
+            account.ClosedAt = now;
+            foreach (var l in await db.Leads.Where(x => x.AccountId == account.Id && !x.Converted).ToListAsync())
+            {
+                l.Status = "Unqualified"; l.FollowUpDate = null; l.NextAction = null;
+            }
+            followUp = null;
+        }
+
         // Capture who was met, so the next visit knows who to ask for.
         var phone = string.IsNullOrWhiteSpace(r.ContactPhone) ? null : r.ContactPhone.Trim();
         var email = string.IsNullOrWhiteSpace(r.ContactEmail) ? null : r.ContactEmail.Trim();

@@ -17,7 +17,7 @@ Build both packages: `powershell -ExecutionPolicy Bypass -File .\build.ps1`. Thi
 2. Unzip `sivayaan-crm-api.zip` into the site folder, e.g. `C:\inetpub\sivayaan-crm-api`. To update later, stop the site first and keep the existing `crm.db`.
 3. In IIS, point the site at that folder, bound to port **6081** (host name `crmapi.sivayaantechnologies.com`). Set its app pool to *No Managed Code*.
 4. Give the app pool identity (`IIS AppPool\<pool name>`) **Modify** rights on the folder, because SQLite creates and writes `crm.db` there.
-5. `appsettings.Production.json` lists the allowed browser origins (`Cors:Origins`), currently `https://crm.sivayaantechnologies.com`. `Database:Path` can point outside the site folder so redeploys never touch the data.
+5. Fill in `appsettings.Production.json` on the VM: `Auth:Username` and `Auth:Password` (the API refuses to start without them) and `Auth:JwtKey` (long random text, keeps users signed in across restarts). Keep this file when you redeploy. `Database:Path` can point outside the site folder so redeploys never touch the data. Allowed browser origins are `Cors:AllowedOrigins` in `appsettings.json` (already `https://crm.sivayaantechnologies.com`).
 6. The API must be reachable over **https** at the URL in `config.js`. Browsers block calls from the https UI to an http API.
    - If the `crmapi` DNS record is proxied by Cloudflare (orange cloud), Cloudflare connects to the VM on port 443 by default. Use an Origin Rule to send it to 6081, or bind IIS on 443.
    - If the record is DNS-only, put `:6081` in `config.js` and use a certificate on the IIS binding.
@@ -25,7 +25,7 @@ Build both packages: `powershell -ExecutionPolicy Bypass -File .\build.ps1`. Thi
 
 **UI (Cloudflare Pages)**
 - Direct upload: Workers & Pages → Create → Pages → *Upload assets*, then drop in the contents of `sivayaan-crm-web.zip`. Add the custom domain `crm.sivayaantechnologies.com`.
-- Or connect the Git repo with root directory `web`, build command `npm run build` and output directory `dist`. Then set `apiBase` in `web/public/config.js`, or set `VITE_API_BASE`.
+- Or connect the Git repo with root directory `web`, build command `npm run build` and output directory `dist`. The API address comes from `web/.env.production` (`VITE_API_URL`); `apiBase` in `config.js` overrides it.
 - The API address is in **`config.js`** at the site root. Edit it and re-upload; no rebuild is needed.
 - `_redirects` sends deep links such as `/route` to `index.html`. `_headers` stops browsers caching `config.js` and `index.html`.
 
@@ -52,9 +52,37 @@ Rows with no name or an invalid email are rejected and listed. Up to 5,000 rows 
 - **Digital reach** (`/reach`): open leads you can contact without visiting, in two tabs. **WhatsApp** lists leads with a mobile number (10 digits starting 6-9; landlines can't use WhatsApp) with a *Message on WhatsApp* button that opens a ready-made chat. **Email** lists leads with an email address (on the account or a contact) with a *Send email* button that opens a pre-filled message in your mail app. *Mark sent* logs the contact and schedules the next follow-up in 3 days. Leads with neither are counted so you know they need a visit or call. Emails come from account/contact records, the spreadsheet import, or the *Their email* field on the visit form.
 - **Accounts / Contacts / Import leads / Products** as described above.
 
+## WhatsApp QR codes and consent
+Set the **WhatsApp business number** (the number your WhatsApp agent runs on) on the **Products** page, under *WhatsApp settings*.
+
+- **At a visit**: press **Show QR** on a stop in the Route planner (also **QR** on Leads and Digital reach, **Show QR** on an account's lead). The facility scans it with their phone camera; WhatsApp opens a chat with the business number and a ready message such as `Hi Sivayaan, please show me the HMS demo. Ref: L123` (123 = the lead id). They tap *Send*.
+- **Flyers**: **Flyer QR** on the Products page gives a printable PNG per product with `Ref: FLYER-HMS`.
+- The lead records **QR scanned** (status moves to Contacted, next action "Send the demo video and free-trial link", follow-up in 2 days) and **WhatsApp consent** (given / withdrawn, with how and when). Both show as small tags on Leads, Digital reach and the account page, and each change is logged in the account's activity.
+- Until the agent is connected, the salesperson uses *They sent it — mark scanned* and *They agreed to updates* in the QR window.
+
+### Webhook for the WhatsApp agent
+`POST /api/whatsapp/inbound` with header `X-Api-Key: <WhatsApp:InboundKey>` and body `{ "from": "+919876543210", "text": "...", "name": "optional profile name" }`.
+Set `WhatsApp:InboundKey` (long random text) in `appsettings.Production.json` or the env var `WhatsApp__InboundKey`; without it the endpoint is off (404).
+The message is matched to a lead by its `Ref: L123`, otherwise by the sender's mobile (facility or contact phone). A `Ref: FLYER-<CODE>` message from an unknown number creates a new account and lead for that product.
+Replies `YES` (also Y, OK, HAAN, AVUNU) record consent; `STOP` / `UNSUBSCRIBE` withdraw it; a `Ref:` message marks the QR as scanned; anything else is logged as a WhatsApp message.
+The response is `{ matched, created, leadId, accountId, action, consent }` so the agent can decide what to reply (for example, ask for consent when `consent` is false).
+Only send marketing templates to leads with consent.
+
+## CORS errors
+A "blocked by CORS policy" error in the browser console means the API does not list the site's exact origin in `Cors:AllowedOrigins`, or the API itself is down or returning an error (Cloudflare 502, IIS 500): those replies carry no CORS header either.
+
 ## Notes
 - Seed data lives in `api/Data/seed.json` (extracted from the workbook). Delete `api/crm.db` to reseed.
 - Workbook follow-up dates were stale, so seeded follow-ups are staggered from the first-run date by priority.
 - "Today" and month boundaries use IST (UTC+5:30); change `Rules.UtcOffsetMinutes` in `CrmControllers.cs` for another timezone.
 - Leads imported or seeded on first run count as "new leads" for 30 days.
-- No authentication yet; add before exposing beyond localhost.
+- Access is protected by a login (see **Login** below).
+
+## Login
+
+The web app shows a sign-in page and the API rejects every request without a login token (only `/api/auth/login` is open).
+Set the credentials in configuration, never in code:
+
+- Development: `api/appsettings.Development.json` has `Auth:Username` / `Auth:Password` = `admin` / `admin`.
+- Production (e.g. `appsettings.Production.json` on the server) **must** set `Auth:Username` and `Auth:Password`; the API refuses to start otherwise.
+  Optionally set `Auth:JwtKey` (long random text) so users stay signed in across restarts, and `Auth:TokenHours` (default 12).

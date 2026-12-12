@@ -203,7 +203,7 @@ public class AccountsController(CrmDb db) : ControllerBase
         var items = await q.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).Select(a => new
         {
             a.Id, a.Name, a.Industry, a.Category, a.City, a.Landmark, a.Phone, a.Email, a.Website, a.Latitude, a.Longitude, a.Tier, a.Opportunity, a.OpportunityBand, a.DigitalMaturity, a.MaturityBand,
-            a.CompetitivePosition, a.TopRecommendation, deals = a.Deals.Count, contacts = a.Contacts.Count,
+            a.CompetitivePosition, a.TopRecommendation, a.ClosedAt, deals = a.Deals.Count, contacts = a.Contacts.Count,
             leadProducts = a.Leads.Select(l => l.ProductId).ToList(), dealProducts = a.Deals.Select(d => d.ProductId).ToList()
         }).ToListAsync();
         // SQLite cannot translate Union over correlated subqueries, so merge here.
@@ -213,7 +213,7 @@ public class AccountsController(CrmDb db) : ControllerBase
             items = items.Select(a => new
             {
                 a.Id, a.Name, a.Industry, a.Category, a.City, a.Landmark, a.Phone, a.Email, a.Website, a.Latitude, a.Longitude, a.Tier, a.Opportunity, a.OpportunityBand, a.DigitalMaturity,
-                a.MaturityBand, a.CompetitivePosition, a.TopRecommendation, a.deals, a.contacts, productIds = a.leadProducts.Union(a.dealProducts).ToList()
+                a.MaturityBand, a.CompetitivePosition, a.TopRecommendation, a.ClosedAt, a.deals, a.contacts, productIds = a.leadProducts.Union(a.dealProducts).ToList()
             })
         };
     }
@@ -241,13 +241,32 @@ public class AccountsController(CrmDb db) : ControllerBase
         return Ok(new { a.Id });
     }
 
+    /// <summary>Undo "permanently closed": the account and the leads it closed become active again, due today.</summary>
+    [HttpPost("{id}/reopen")]
+    public async Task<IActionResult> Reopen(string id)
+    {
+        var a = await db.Accounts.FindAsync(id);
+        if (a is null) return NotFound();
+        if (a.ClosedAt is null) return NoContent();
+        a.ClosedAt = null;
+        foreach (var l in await db.Leads.Where(x => x.AccountId == id && !x.Converted && x.Status == "Unqualified").ToListAsync())
+        {
+            l.Status = "Contacted"; l.FollowUpDate = Rules.Today(); l.NextAction = "Confirm the business is open";
+        }
+        db.Activities.Add(new Activity { AccountId = id, Type = "Note", Subject = "Business reopened", Date = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    public record UpdateAccount(string? Name, string? Industry, string? Category, string? City, string? Landmark, string? Phone, string? Email, string? Website, double? Latitude, double? Longitude);
+
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(string id, Account input)
+    public async Task<IActionResult> Update(string id, UpdateAccount input)
     {
         var a = await db.Accounts.FindAsync(id);
         if (a is null) return NotFound();
         if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest("Name is required.");
-        a.Name = input.Name; a.Industry = input.Industry; a.Category = input.Category; a.City = input.City; a.Landmark = input.Landmark;
+        a.Name = input.Name.Trim(); a.Industry = input.Industry; a.Category = input.Category; a.City = input.City; a.Landmark = input.Landmark;
         a.Phone = input.Phone; a.Email = input.Email; a.Website = input.Website;
         if (input.Latitude is < -90 or > 90 || input.Longitude is < -180 or > 180) return BadRequest("Latitude must be -90 to 90 and longitude -180 to 180.");
         if ((input.Latitude == null) != (input.Longitude == null)) return BadRequest("Enter both latitude and longitude, or neither.");
@@ -291,13 +310,14 @@ public class LeadsController(CrmDb db) : ControllerBase
                 latitude = l.Account.Latitude, longitude = l.Account.Longitude,
                 opportunity = l.Account.Tier != null ? (int?)l.Account.Opportunity : null,
                 l.ProductId, product = l.Product!.Name, productColor = l.Product.Color,
-                l.Status, l.Priority, l.Source, l.CreatedAt, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Visits, l.Notes, l.Converted
+                l.Status, l.Priority, l.Source, l.CreatedAt, l.NextAction, l.FollowUpDate, l.LastContactDate, l.Visits, l.Notes, l.Converted,
+                l.QrScannedAt, l.WhatsAppConsentAt
             }).ToListAsync();
         return new { total, page, pageSize, items };
     }
 
     public record NewLead(string? AccountId, string? Name, string? Phone, string? Email, string? City, string? Industry, int ProductId,
-        string? Source, string? Priority, string? NextAction, DateTime? FollowUpDate, string? Notes, string? ContactName);
+        string? Source, string? Priority, string? NextAction, DateTime? FollowUpDate, string? Notes, string? ContactName, double? Latitude = null, double? Longitude = null);
 
     /// <summary>Create a lead for an existing account, or create the account (and optional contact) in one step.</summary>
     [HttpPost]
@@ -305,6 +325,8 @@ public class LeadsController(CrmDb db) : ControllerBase
     {
         var product = await db.Products.FindAsync(r.ProductId);
         if (product is null) return BadRequest("Choose a product.");
+        if (r.Latitude is null != r.Longitude is null || r.Latitude is < -90 or > 90 || r.Longitude is < -180 or > 180)
+            return BadRequest("Enter a valid location (both latitude and longitude).");
         Account? acc;
         if (!string.IsNullOrEmpty(r.AccountId))
         {
@@ -325,6 +347,8 @@ public class LeadsController(CrmDb db) : ControllerBase
             if (!string.IsNullOrWhiteSpace(r.ContactName))
                 db.Contacts.Add(new Contact { AccountId = acc.Id, Name = r.ContactName.Trim(), Phone = r.Phone, Email = r.Email, IsDecisionMaker = true });
         }
+        // Save the captured location, without overwriting one the account already has.
+        if (r.Latitude is not null && acc.Latitude is null) { acc.Latitude = r.Latitude; acc.Longitude = r.Longitude; }
         if (await db.Leads.AnyAsync(l => l.AccountId == acc.Id && l.ProductId == product.Id && !l.Converted))
             return Conflict($"{acc.Name} already has an open {product.Name} lead.");
         var lead = new Lead
@@ -337,13 +361,17 @@ public class LeadsController(CrmDb db) : ControllerBase
         return Ok(new { lead.Id, accountId = acc.Id });
     }
 
+    // Only the editable fields. The UI sends back a whole table row (with the business name as "account", etc.), and binding that
+    // straight onto the Lead entity failed with a 400, so updates read just these properties and ignore the rest.
+    public record UpdateLead(string? Status, string? Priority, string? Source, string? NextAction, DateTime? FollowUpDate, string? Notes, string? CurrentSoftware, string? Competitor);
+
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, Lead input)
+    public async Task<IActionResult> Update(int id, UpdateLead input)
     {
         var l = await db.Leads.FindAsync(id);
         if (l is null) return NotFound();
-        if (!Stages.LeadStatuses.Contains(input.Status)) return BadRequest("Invalid status.");
-        l.Status = input.Status; l.Priority = input.Priority; l.Source = input.Source; l.NextAction = input.NextAction; l.FollowUpDate = input.FollowUpDate;
+        if (input.Status is null || !Stages.LeadStatuses.Contains(input.Status)) return BadRequest("Invalid status.");
+        l.Status = input.Status; l.Priority = input.Priority ?? l.Priority; l.Source = input.Source; l.NextAction = input.NextAction; l.FollowUpDate = input.FollowUpDate;
         l.Notes = input.Notes; l.CurrentSoftware = input.CurrentSoftware; l.Competitor = input.Competitor;
         await db.SaveChangesAsync();
         return NoContent();
@@ -409,12 +437,15 @@ public class ContactsController(CrmDb db) : ControllerBase
         return Ok(new { c.Id });
     }
 
+    public record UpdateContact(string? Name, string? Title, string? Phone, string? Email, bool IsDecisionMaker);
+
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, Contact input)
+    public async Task<IActionResult> Update(int id, UpdateContact input)
     {
         var c = await db.Contacts.FindAsync(id);
         if (c is null) return NotFound();
-        c.Name = input.Name; c.Title = input.Title; c.Phone = input.Phone; c.Email = input.Email; c.IsDecisionMaker = input.IsDecisionMaker;
+        if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest("Name is required.");
+        c.Name = input.Name.Trim(); c.Title = input.Title; c.Phone = input.Phone; c.Email = input.Email; c.IsDecisionMaker = input.IsDecisionMaker;
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -456,14 +487,17 @@ public class DealsController(CrmDb db) : ControllerBase
         return Ok(new { d.Id });
     }
 
+    public record UpdateDeal(string? Title, int ProductId, string? Module, string? Segment, int Units, decimal Value, string? Stage, int CloseProbability, DateTime? ExpectedCloseDate, string? Notes);
+
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, Deal input)
+    public async Task<IActionResult> Update(int id, UpdateDeal input)
     {
         var d = await db.Deals.FindAsync(id);
         if (d is null) return NotFound();
-        if (!Stages.All.Contains(input.Stage)) return BadRequest("Invalid stage.");
+        if (input.Stage is null || !Stages.All.Contains(input.Stage)) return BadRequest("Invalid stage.");
         if (!await db.Products.AnyAsync(p => p.Id == input.ProductId)) return BadRequest("Choose a product.");
-        d.Title = input.Title; d.ProductId = input.ProductId; d.Module = input.Module; d.Segment = input.Segment; d.Units = Math.Max(1, input.Units); d.Value = input.Value; d.Stage = input.Stage;
+        if (string.IsNullOrWhiteSpace(input.Title)) return BadRequest("Title is required.");
+        d.Title = input.Title.Trim(); d.ProductId = input.ProductId; d.Module = input.Module; d.Segment = input.Segment; d.Units = Math.Max(1, input.Units); d.Value = input.Value; d.Stage = input.Stage;
         d.CloseProbability = input.CloseProbability; d.ExpectedCloseDate = input.ExpectedCloseDate; d.Notes = input.Notes; d.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         return NoContent();

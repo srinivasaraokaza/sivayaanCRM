@@ -7,6 +7,7 @@ import { Badge, ErrorBox, ProductTag, useLoad } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import MapLinks from '../components/MapLinks.jsx'
 import VisitModal from '../components/VisitModal.jsx'
+import { LeadQrModal } from '../components/QrCode.jsx'
 import OutcomeBadge from '../components/OutcomeBadge.jsx'
 import { DAY_COLORS, googleLegs, haversineKm, planDays } from '../route.js'
 import { directionsLink } from '../util.js'
@@ -52,6 +53,7 @@ export default function RoutePlanner() {
   const [dayView, setDayView] = useState('all')
   const [err, setErr] = useState(null)
   const [visiting, setVisiting] = useState(null) // the stop whose visit is being recorded
+  const [qrLead, setQrLead] = useState(null) // the stop whose WhatsApp QR code is on screen
   const [saved, setSaved] = useState(null)
 
   const { data, error, reload } = useLoad(() => api.routeStops({ productId, ...f }), [productId, f.area, f.category, f.priority, f.unvisitedOnly])
@@ -250,6 +252,7 @@ export default function RoutePlanner() {
                   <MapLinks latitude={s.latitude} longitude={s.longitude} name={s.name} area={s.landmark} />
                 </div>
                 <div style={{ whiteSpace: 'nowrap', display: 'flex', gap: 6 }}>
+                  <button className="sm" onClick={() => setQrLead(s.leadId)} title="Show a WhatsApp QR code for the facility to scan">Show QR</button>
                   <button className="sm primary" onClick={() => setVisiting(s)} title="Record what happened at this visit">Record visit</button>
                   <button className="sm" onClick={() => toggle(s.accountId)} title="Leave this facility out of the route">Skip</button>
                 </div>
@@ -292,6 +295,7 @@ export default function RoutePlanner() {
           ))}
         </details>
       )}
+      {qrLead && <LeadQrModal leadId={qrLead} onClose={() => setQrLead(null)} />}
       {visiting && (
         <VisitModal accountId={visiting.accountId} accountName={visiting.name} leads={[{ id: visiting.leadId, product: visiting.product }]} leadId={visiting.leadId}
           onClose={() => setVisiting(null)} onSaved={visitSaved} />

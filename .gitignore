@@ -7,5 +7,4 @@ dist/
 *.db-wal
 .vs/
 publish/
-web/.env.production
 deploy/
