@@ -65,7 +65,7 @@ function VisitSnapshot({ productId }) {
       <table>
         <thead><tr><th />{cols.map(([l]) => <th key={l} className="num">{l}</th>)}</tr></thead>
         <tbody>
-          {[['Facilities visited', 'facilities', 'facilities'], ['Qualified leads', 'qualified', 'qualified'], ['Unqualified leads', 'unqualified', 'unqualified'], ['Expressed interest', 'INTERESTED', 'interested'], ['Requested a demo', 'DEMO', 'demo']].map(([label, metric, k]) => (
+          {[['Facilities visited', 'facilities', 'facilities'], ['Qualified leads', 'qualified', 'qualified'], ['In progress', 'inprogress', 'inProgress'], ['Unqualified leads', 'unqualified', 'unqualified'], ['Interested', 'INTERESTED', 'interested'], ['Requested a demo', 'DEMO', 'demo']].map(([label, metric, k]) => (
             <tr key={k}><td>{label}</td>{cols.map(([l, c]) => <td key={l} className="num"><Num v={c[k]} onOpen={() => setDrill({ label, metric, from: c.from, to: c.to, period: l })} /></td>)}</tr>
           ))}
         </tbody>

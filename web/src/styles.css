@@ -295,3 +295,7 @@ button.numbtn { all: unset; cursor: pointer; color: var(--brand); font-weight: 6
 button.numbtn:hover { color: var(--brand-d); }
 .card .n button.numbtn { font-size: inherit; text-decoration: none; }
 @media (min-width: 640px) { .modal.wide { width: 1000px; max-width: 100%; } }
+
+/* Visit report summary groups */
+tr.grouprow td { background: #f8f9fc; }
+tr.totalrow td { border-top: 2px solid var(--line); }

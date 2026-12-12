@@ -17,20 +17,24 @@ public class ReportsController(CrmDb db) : ControllerBase
     // The numbers and the lists behind them share these rules, so a count always matches its list.
     static Visit Latest(IEnumerable<Visit> visits) => visits.OrderByDescending(v => v.Day).ThenByDescending(v => v.Id).First();
     static bool IsHot(string code) => code is "INTERESTED" or "DEMO" or "QUOTE";
+    // Every facility is in exactly one group, by its latest visit, so Qualified + In progress + Unqualified = Facilities visited.
+    static string GroupOf(string code) => StatusOf(code) switch { "Qualified" => "Qualified", "Unqualified" => "Unqualified", _ => "InProgress" };
 
-    /// <summary>Numbers for a set of visits. "Qualified / unqualified" count each facility once, by its latest visit in the set.</summary>
+    /// <summary>Numbers for a set of visits. Every facility is counted once, by its latest visit in the set, so the groups and the per-outcome
+    /// rows each add up to "facilities". "visits" counts every visit, so repeat visits make it larger than "facilities".</summary>
     static object Stats(List<Visit> visits, DateTime? from, DateTime? to)
     {
         var latest = visits.GroupBy(v => v.AccountId).Select(g => Latest(g)).ToList();
-        int Facilities(string code) => visits.Where(v => v.Outcome == code).Select(v => v.AccountId).Distinct().Count();
+        int Facilities(string code) => latest.Count(v => v.Outcome == code);
         return new
         {
             from = from?.ToString("yyyy-MM-dd"),
             to = to?.ToString("yyyy-MM-dd"),
             visits = visits.Count,
             facilities = latest.Count,
-            qualified = latest.Count(v => StatusOf(v.Outcome) == "Qualified"),
-            unqualified = latest.Count(v => StatusOf(v.Outcome) == "Unqualified"),
+            qualified = latest.Count(v => GroupOf(v.Outcome) == "Qualified"),
+            inProgress = latest.Count(v => GroupOf(v.Outcome) == "InProgress"),
+            unqualified = latest.Count(v => GroupOf(v.Outcome) == "Unqualified"),
             interested = Facilities("INTERESTED"),
             demo = Facilities("DEMO"),
             quote = Facilities("QUOTE"),
@@ -122,14 +126,16 @@ public class ReportsController(CrmDb db) : ControllerBase
                 break;
             case "qualified":
             case "unqualified":
-                var status = metric.Equals("qualified", StringComparison.OrdinalIgnoreCase) ? "Qualified" : "Unqualified";
-                title = $"{status} leads";
-                picked = groups.Where(g => StatusOf(Latest(g).Outcome) == status).Select(g => (Latest(g), g.Count(), History(g))).ToList();
+            case "inprogress":
+                var group = metric.ToLowerInvariant() switch { "qualified" => "Qualified", "unqualified" => "Unqualified", _ => "InProgress" };
+                title = group switch { "Qualified" => "Qualified leads", "Unqualified" => "Unqualified leads", _ => "In progress" };
+                picked = groups.Where(g => GroupOf(Latest(g).Outcome) == group).Select(g => (Latest(g), g.Count(), History(g))).ToList();
                 break;
             default:
+                // A visit outcome: the facilities whose latest visit in the period had this outcome.
                 var code = metric.ToUpperInvariant();
                 title = NameOf(code) ?? metric;
-                picked = groups.Where(g => g.Any(v => v.Outcome == code)).Select(g => (Latest(g.Where(v => v.Outcome == code)), g.Count(), History(g))).ToList();
+                picked = groups.Where(g => Latest(g).Outcome == code).Select(g => (Latest(g), g.Count(), History(g))).ToList();
                 break;
         }
 
