@@ -263,3 +263,8 @@ details summary { cursor: pointer; min-height: 32px; }
   .side a { padding: 9px 12px; border-radius: 6px; }
   .main { flex: 1; padding: 24px 28px; }
 }
+@media (max-width: 800px) { .side .signout { position: static; width: 100%; } }
+
+/* Sortable table headers */
+th button.sortbtn { all: unset; cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; }
+th button.sortbtn:hover { text-decoration: underline; }

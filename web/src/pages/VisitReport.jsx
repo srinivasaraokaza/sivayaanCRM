@@ -12,6 +12,7 @@ export default function VisitReport() {
   const { productId, product } = useProduct()
   const [period, setPeriod] = useState('day')
   const [hot, setHot] = useState('')
+  const [sort, setSort] = useState({ key: 'followUpDate', dir: 'asc' }) // soonest follow-up first
   const { data, error, loading } = useLoad(() => api.visitReport({ productId, period }), [productId, period])
 
   if (loading && !data) return <p className="muted">Loading…</p>
@@ -19,7 +20,22 @@ export default function VisitReport() {
   const s = data.summary
   const cols = [['Today', s.today], ['This week', s.week], ['This month', s.month], ['All time', s.total]]
   const other = data.outcomes.filter((o) => !['INTERESTED', 'DEMO', 'QUOTE'].includes(o.code))
-  const hotRows = data.interested.filter((r) => !hot || r.outcome === hot)
+  const sortKey = { followUpDate: 'followUpDate', visitedOn: 'visitedOn', account: 'account' }[sort.key]
+  const hotRows = data.interested.filter((r) => !hot || r.outcome === hot).sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey]
+    if (x == null && y == null) return 0
+    if (x == null) return 1 // no date always last
+    if (y == null) return -1
+    const c = typeof x === 'string' && sortKey === 'account' ? x.localeCompare(y) : String(x).localeCompare(String(y))
+    return sort.dir === 'asc' ? c : -c
+  })
+  const th = (key, label) => (
+    <th aria-sort={sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button className="sortbtn" onClick={() => setSort({ key, dir: sort.key === key && sort.dir === 'asc' ? 'desc' : 'asc' })}>
+        {label}{sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+      </button>
+    </th>
+  )
 
   return (
     <>
@@ -94,10 +110,10 @@ export default function VisitReport() {
             {HOT.map(([k, l]) => <button key={k} className={hot === k ? 'primary' : ''} onClick={() => setHot(k)}>{l}</button>)}
           </div>
         </div>
-        <p className="muted">By the latest visit to each facility, newest first. These are the ones to follow up, demo or quote.</p>
+        <p className="muted">By the latest visit to each facility. Click Business, Latest visit or Follow-up to sort. These are the ones to follow up, demo or quote.</p>
         <div className="tbl-wrap">
           <table>
-            <thead><tr><th>Business</th><th>Product</th><th>Latest visit</th><th>Contact</th><th>Lead</th><th>Follow-up</th></tr></thead>
+            <thead><tr>{th('account', 'Business')}<th>Product</th>{th('visitedOn', 'Latest visit')}<th>Contact</th><th>Lead</th>{th('followUpDate', 'Follow-up')}</tr></thead>
             <tbody>
               {hotRows.map((r) => (
                 <tr key={r.accountId}>
