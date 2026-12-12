@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, dateStr } from '../api'
-import { Badge, ErrorBox, ProductTag, useLoad } from '../ui.jsx'
+import { Badge, ErrorBox, ProductTag, SortTh, sortRows, useLoad, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { DrillModal, Num } from '../components/VisitDrill.jsx'
 
@@ -13,7 +13,7 @@ export default function VisitReport() {
   const [period, setPeriod] = useState('day')
   const [hot, setHot] = useState('')
   const [drill, setDrill] = useState(null)
-  const [sort, setSort] = useState({ key: 'followUpDate', dir: 'asc' }) // soonest follow-up first
+  const [sort, onSort] = useSort({ key: 'followUpDate', dir: 'asc' }) // soonest follow-up first
   const { data, error, loading } = useLoad(() => api.visitReport({ productId, period }), [productId, period])
 
   if (loading && !data) return <p className="muted">Loading…</p>
@@ -23,22 +23,11 @@ export default function VisitReport() {
   // A clickable number: opens the facilities behind it for that metric and date range.
   const cell = (label, metric, c, period, value) => <Num v={value} onOpen={() => setDrill({ label, metric, from: c.from, to: c.to, period })} />
   const other = data.outcomes.filter((o) => !['INTERESTED', 'DEMO', 'QUOTE'].includes(o.code))
-  const sortKey = { followUpDate: 'followUpDate', visitedOn: 'visitedOn', account: 'account' }[sort.key]
-  const hotRows = data.interested.filter((r) => !hot || r.outcome === hot).sort((a, b) => {
-    const x = a[sortKey], y = b[sortKey]
-    if (x == null && y == null) return 0
-    if (x == null) return 1 // no date always last
-    if (y == null) return -1
-    const c = typeof x === 'string' && sortKey === 'account' ? x.localeCompare(y) : String(x).localeCompare(String(y))
-    return sort.dir === 'asc' ? c : -c
+  const hotRows = sortRows(data.interested.filter((r) => !hot || r.outcome === hot), sort, {
+    account: (r) => r.account, product: (r) => r.product, visitedOn: (r) => r.visitedOn, contact: (r) => r.contact,
+    lead: (r) => (r.converted ? 'Converted' : r.leadStatus), followUpDate: (r) => r.followUpDate,
   })
-  const th = (key, label) => (
-    <th aria-sort={sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-      <button className="sortbtn" onClick={() => setSort({ key, dir: sort.key === key && sort.dir === 'asc' ? 'desc' : 'asc' })}>
-        {label}{sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
-      </button>
-    </th>
-  )
+  const th = (key, label) => <SortTh k={key} sort={sort} onSort={onSort}>{label}</SortTh>
 
   return (
     <>
@@ -118,10 +107,10 @@ export default function VisitReport() {
             {HOT.map(([k, l]) => <button key={k} className={hot === k ? 'primary' : ''} onClick={() => setHot(k)}>{l}</button>)}
           </div>
         </div>
-        <p className="muted">By the latest visit to each facility. Click Business, Latest visit or Follow-up to sort. These are the ones to follow up, demo or quote.</p>
+        <p className="muted">By the latest visit to each facility. Click a column heading to sort. These are the ones to follow up, demo or quote.</p>
         <div className="tbl-wrap">
           <table>
-            <thead><tr>{th('account', 'Business')}<th>Product</th>{th('visitedOn', 'Latest visit')}<th>Contact</th><th>Lead</th>{th('followUpDate', 'Follow-up')}</tr></thead>
+            <thead><tr>{th('account', 'Business')}{th('product', 'Product')}{th('visitedOn', 'Latest visit')}{th('contact', 'Contact')}{th('lead', 'Lead')}{th('followUpDate', 'Follow-up')}</tr></thead>
             <tbody>
               {hotRows.map((r) => (
                 <tr key={r.accountId}>

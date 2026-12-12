@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { api, dateStr } from '../api'
-import { Badge, ErrorBox, Modal, ProductTag, useLoad } from '../ui.jsx'
+import { Badge, ErrorBox, Modal, ProductTag, SortTh, sortRows, useLoad, useSort } from '../ui.jsx'
 
 /** A report number you can click to see the records behind it. Zero stays plain text. */
 export function Num({ v, onOpen }) {
@@ -15,6 +15,12 @@ export function DrillModal({ drill, productId, onClose }) {
     [drill.metric, drill.from, drill.to, productId],
   )
   const each = drill.metric === 'visits'
+  const [sort, onSort] = useSort()
+  const th = (k, label) => <SortTh k={k} sort={sort} onSort={onSort}>{label}</SortTh>
+  const rows = sortRows(data?.items, sort, {
+    account: (r) => r.account, visit: (r) => r.visitedOn, notes: (r) => r.notes, contact: (r) => r.contact,
+    lead: (r) => (r.converted ? 'Converted' : r.leadStatus), followUpDate: (r) => r.followUpDate,
+  })
   return (
     <Modal title={`${drill.label} — ${drill.period}`} onClose={onClose} wide>
       <ErrorBox error={error} />
@@ -27,9 +33,9 @@ export function DrillModal({ drill, productId, onClose }) {
           </p>
           <div className="tbl-wrap" style={{ maxHeight: '60vh', overflow: 'auto' }}>
             <table>
-              <thead><tr><th>Business</th><th>Visit</th><th>Notes</th><th>Contact</th><th>Lead</th><th>Follow-up</th></tr></thead>
+              <thead><tr>{th('account', 'Business')}{th('visit', 'Visit')}{th('notes', 'Notes')}{th('contact', 'Contact')}{th('lead', 'Lead')}{th('followUpDate', 'Follow-up')}</tr></thead>
               <tbody>
-                {data.items.map((r, i) => (
+                {rows.map((r, i) => (
                   <tr key={`${r.accountId}-${i}`}>
                     <td>
                       <Link to={`/accounts/${r.accountId}`} onClick={onClose}>{r.account}</Link>

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SivayaanCrm.Api.Data;
@@ -180,8 +181,21 @@ public class ProductsController(CrmDb db) : ControllerBase
 [ApiController, Route("api/accounts")]
 public class AccountsController(CrmDb db) : ControllerBase
 {
+    static readonly Dictionary<string, LambdaExpression> SortKeys = new()
+    {
+        ["name"] = Sorting.Key((Account a) => a.Name),
+        ["industry"] = Sorting.Key((Account a) => a.Industry),
+        ["products"] = Sorting.Key((Account a) => a.Leads.OrderBy(l => l.Product!.Name).Select(l => l.Product!.Name).FirstOrDefault()),
+        ["opportunity"] = Sorting.Key((Account a) => a.Tier != null ? (int?)a.Opportunity : null),
+        ["maturity"] = Sorting.Key((Account a) => a.Tier != null ? (int?)a.DigitalMaturity : null),
+        ["recommendation"] = Sorting.Key((Account a) => a.TopRecommendation),
+        ["deals"] = Sorting.Key((Account a) => a.Deals.Count),
+        ["distance"] = Sorting.Key((Account a) => a.DistanceKm),
+    };
+
+    /// <param name="sort">Column to sort by (see SortKeys); <paramref name="dir"/> asc (default) or desc. Default: highest opportunity first.</param>
     [HttpGet]
-    public async Task<object> List(string? search, string? industry, string? category, string? band, string? website, string? sort, int? productId, int page = 1, int pageSize = 25)
+    public async Task<object> List(string? search, string? industry, string? category, string? band, string? website, string? sort, int? productId, string? dir = null, int page = 1, int pageSize = 25)
     {
         var q = db.Accounts.AsNoTracking().AsQueryable();
         if (productId != null) q = q.Where(a => a.Leads.Any(l => l.ProductId == productId) || a.Deals.Any(d => d.ProductId == productId));
@@ -191,13 +205,7 @@ public class AccountsController(CrmDb db) : ControllerBase
         if (!string.IsNullOrEmpty(band)) q = q.Where(a => a.OpportunityBand == band);
         if (website == "none") q = q.Where(a => a.Website == null);
         if (website == "has") q = q.Where(a => a.Website != null);
-        q = sort switch
-        {
-            "name" => q.OrderBy(a => a.Name),
-            "maturity" => q.OrderBy(a => a.DigitalMaturity),
-            "distance" => q.OrderBy(a => a.DistanceKm),
-            _ => q.OrderByDescending(a => a.Opportunity).ThenBy(a => a.Name)
-        };
+        q = Sorting.Apply(q, sort, dir, SortKeys, d => d.OrderByDescending(a => a.Opportunity).ThenBy(a => a.Name), Sorting.Key((Account a) => a.Id));
         pageSize = Math.Clamp(pageSize, 1, 100);
         var total = await q.CountAsync();
         var items = await q.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).Select(a => new
@@ -289,20 +297,40 @@ public class AccountsController(CrmDb db) : ControllerBase
 [ApiController, Route("api/leads")]
 public class LeadsController(CrmDb db) : ControllerBase
 {
+    // Sortable columns (?sort=key&dir=asc|desc). Priority sorts by urgency, not alphabetically.
+    static readonly Dictionary<string, LambdaExpression> SortKeys = new()
+    {
+        ["account"] = Sorting.Key((Lead l) => l.Account!.Name),
+        ["product"] = Sorting.Key((Lead l) => l.Product!.Name),
+        ["source"] = Sorting.Key((Lead l) => l.Source),
+        ["priority"] = Sorting.Key((Lead l) => l.Priority == "Critical" ? 0 : l.Priority == "High" ? 1 : l.Priority == "Medium" ? 2 : l.Priority == "Low" ? 3 : 4),
+        ["status"] = Sorting.Key((Lead l) => l.Status),
+        ["followUpDate"] = Sorting.Key((Lead l) => l.FollowUpDate),
+        ["nextAction"] = Sorting.Key((Lead l) => l.NextAction),
+        ["createdAt"] = Sorting.Key((Lead l) => l.CreatedAt),
+    };
+
+    /// <param name="createdDays">Only leads created in the last N days.</param>
+    /// <param name="converted">"" open leads (default), "only" converted leads, "all" both.</param>
     [HttpGet]
-    public async Task<object> List(string? search, string? status, string? priority, bool? overdue, int? productId, bool includeConverted = false, int page = 1, int pageSize = 25)
+    public async Task<object> List(string? search, string? status, string? priority, bool? overdue, int? productId, bool includeConverted = false,
+        int? createdDays = null, string? converted = null, string? sort = null, string? dir = null, int page = 1, int pageSize = 25)
     {
         var q = db.Leads.AsNoTracking().AsQueryable();
         if (productId != null) q = q.Where(l => l.ProductId == productId);
-        if (!includeConverted) q = q.Where(l => !l.Converted);
+        if (converted == "only") q = q.Where(l => l.Converted);
+        else if (converted != "all" && !includeConverted) q = q.Where(l => !l.Converted);
+        if (createdDays is > 0) { var since = DateTime.UtcNow.AddDays(-createdDays.Value); q = q.Where(l => l.CreatedAt >= since); }
         if (!string.IsNullOrWhiteSpace(search)) q = q.Where(l => EF.Functions.Like(l.Account!.Name, $"%{search}%"));
         if (!string.IsNullOrEmpty(status)) q = q.Where(l => l.Status == status);
         if (!string.IsNullOrEmpty(priority)) q = q.Where(l => l.Priority == priority);
         if (overdue == true) q = q.Where(l => l.FollowUpDate != null && l.FollowUpDate < Rules.Today() && l.Status != "Unqualified");
         pageSize = Math.Clamp(pageSize, 1, 100);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(l => l.Priority == "Critical" ? 0 : l.Priority == "High" ? 1 : l.Priority == "Medium" ? 2 : 3)
-            .ThenByDescending(l => l.Account!.Opportunity).ThenByDescending(l => l.Id)
+        var items = await Sorting.Apply(q, sort, dir, SortKeys,
+                d => d.OrderBy(l => l.Priority == "Critical" ? 0 : l.Priority == "High" ? 1 : l.Priority == "Medium" ? 2 : 3)
+                    .ThenByDescending(l => l.Account!.Opportunity).ThenByDescending(l => l.Id),
+                Sorting.Key((Lead l) => l.Id))
             .Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize)
             .Select(l => new
             {
@@ -413,8 +441,18 @@ public class LeadsController(CrmDb db) : ControllerBase
 [ApiController, Route("api/contacts")]
 public class ContactsController(CrmDb db) : ControllerBase
 {
+    static readonly Dictionary<string, LambdaExpression> SortKeys = new()
+    {
+        ["name"] = Sorting.Key((Contact c) => c.Name),
+        ["title"] = Sorting.Key((Contact c) => c.Title),
+        ["account"] = Sorting.Key((Contact c) => c.Account!.Name),
+        ["phone"] = Sorting.Key((Contact c) => c.Phone),
+        ["email"] = Sorting.Key((Contact c) => c.Email),
+        ["decisionMaker"] = Sorting.Key((Contact c) => c.IsDecisionMaker),
+    };
+
     [HttpGet]
-    public async Task<object> List(string? search, string? accountId, int? productId, int page = 1, int pageSize = 25)
+    public async Task<object> List(string? search, string? accountId, int? productId, string? sort = null, string? dir = null, int page = 1, int pageSize = 25)
     {
         var q = db.Contacts.AsNoTracking().AsQueryable();
         if (!string.IsNullOrEmpty(accountId)) q = q.Where(c => c.AccountId == accountId);
@@ -422,7 +460,7 @@ public class ContactsController(CrmDb db) : ControllerBase
         if (!string.IsNullOrWhiteSpace(search)) q = q.Where(c => EF.Functions.Like(c.Name, $"%{search}%") || EF.Functions.Like(c.Account!.Name, $"%{search}%"));
         pageSize = Math.Clamp(pageSize, 1, 100);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(c => c.Name).Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize)
+        var items = await Sorting.Apply(q, sort, dir, SortKeys, d => d.OrderBy(c => c.Name), Sorting.Key((Contact c) => c.Id)).Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize)
             .Select(c => new { c.Id, c.AccountId, account = c.Account!.Name, c.Name, c.Title, c.Phone, c.Email, c.IsDecisionMaker }).ToListAsync();
         return new { total, page, pageSize, items };
     }

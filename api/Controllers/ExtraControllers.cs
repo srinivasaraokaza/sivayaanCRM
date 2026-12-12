@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SivayaanCrm.Api.Data;
@@ -8,15 +9,29 @@ namespace SivayaanCrm.Api.Controllers;
 [ApiController, Route("api/orders")]
 public class OrdersController(CrmDb db) : ControllerBase
 {
+    static readonly Dictionary<string, LambdaExpression> SortKeys = new()
+    {
+        ["orderDate"] = Sorting.Key((Order o) => o.OrderDate),
+        ["account"] = Sorting.Key((Order o) => o.Account!.Name),
+        ["product"] = Sorting.Key((Order o) => o.Product!.Name),
+        ["item"] = Sorting.Key((Order o) => o.Item),
+        ["quantity"] = Sorting.Key((Order o) => o.Quantity),
+        ["amount"] = Sorting.Key((Order o) => (double)o.Amount),
+    };
+
+    /// <param name="from">Orders on or after this date.</param><param name="to">Orders before this date.</param>
     [HttpGet]
-    public async Task<object> List(string? accountId, int? productId, int page = 1, int pageSize = 25)
+    public async Task<object> List(string? accountId, int? productId, DateTime? from = null, DateTime? to = null, string? sort = null, string? dir = null, int page = 1, int pageSize = 25)
     {
         var q = db.Orders.AsNoTracking().Where(o => (accountId == null || o.AccountId == accountId) && (productId == null || o.ProductId == productId));
+        if (from != null) q = q.Where(o => o.OrderDate >= from);
+        if (to != null) q = q.Where(o => o.OrderDate < to);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var total = await q.CountAsync();
-        var items = await q.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.Id).Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize)
+        var amount = (await q.Select(o => o.Amount).ToListAsync()).Sum();
+        var items = await Sorting.Apply(q, sort, dir, SortKeys, d => d.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.Id), Sorting.Key((Order o) => o.Id)).Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize)
             .Select(o => new { o.Id, o.AccountId, account = o.Account!.Name, o.ProductId, product = o.Product!.Name, o.Item, o.Quantity, o.Amount, o.OrderDate, o.Notes }).ToListAsync();
-        return new { total, page, pageSize, items };
+        return new { total, amount, page, pageSize, items };
     }
 
     [HttpPost]
@@ -51,7 +66,7 @@ public class OrdersController(CrmDb db) : ControllerBase
 public class CustomersController(CrmDb db) : ControllerBase
 {
     [HttpGet]
-    public async Task<object> List(string? search, string? status, int? productId, int page = 1, int pageSize = 25)
+    public async Task<object> List(string? search, string? status, int? productId, string? sort = null, string? dir = null, int page = 1, int pageSize = 25)
     {
         var today = Rules.Today();
         var rows = await db.Orders.AsNoTracking().Where(o => productId == null || o.ProductId == productId)
@@ -78,12 +93,16 @@ public class CustomersController(CrmDb db) : ControllerBase
         var filtered = string.IsNullOrEmpty(status) ? named : named.Where(x => x.s.Status == status).ToList();
         // At Risk / Lost: longest silent first (most urgent); otherwise most recent buyers first.
         var ordered = status is "At Risk" or "Lost" ? filtered.OrderByDescending(x => x.s.Days) : filtered.OrderBy(x => x.s.Days);
-        pageSize = Math.Clamp(pageSize, 1, 100);
-        var items = ordered.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).Select(x => new
+        var shaped = ordered.Select(x => new
         {
             accountId = x.a.Id, name = x.a.Name, x.a.Phone, x.a.Industry, x.a.City,
             lastOrder = x.s.LastOrder, daysSince = x.s.Days, orders = x.s.Orders, total = x.s.Total, status = x.s.Status
         }).ToList();
+        var sorted = Sorting.Apply(shaped, sort, dir, Sorting.Keys(shaped,
+            ("name", r => r.name), ("status", r => r.status), ("lastOrder", r => r.lastOrder), ("daysSince", r => r.daysSince),
+            ("orders", r => r.orders), ("total", r => r.total)));
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var items = sorted.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize).ToList();
         return new { total = filtered.Count, page, pageSize, counts, items };
     }
 }

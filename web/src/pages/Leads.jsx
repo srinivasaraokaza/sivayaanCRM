@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, dateInput, dateStr } from '../api'
-import { Badge, ErrorBox, Modal, Pager, ProductTag, useDebounced, useLoad } from '../ui.jsx'
+import { Badge, ErrorBox, Modal, Pager, ProductTag, SortTh, useDebounced, useLoad, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { mapsLink, parseCoords, segmentsOf } from '../util.js'
 import MapLinks from '../components/MapLinks.jsx'
@@ -143,13 +143,21 @@ function ConvertLead({ lead, product, onClose, onDone }) {
 
 export default function Leads() {
   const { meta, productId } = useProduct()
-  const [f, setF] = useState({ search: '', status: '', priority: '', overdue: '' })
+  // Filters can arrive in the link (e.g. from a dashboard tile): ?created=30, ?converted=only, ?status=, ?priority=, ?overdue=true
+  const [params] = useSearchParams()
+  const [f, setF] = useState(() => ({
+    search: '', status: params.get('status') ?? '', priority: params.get('priority') ?? '', overdue: params.get('overdue') ?? '',
+    createdDays: params.get('created') ?? '', converted: params.get('converted') ?? '',
+  }))
   const [page, setPage] = useState(1)
+  const [sort, toggleSort] = useSort()
+  const onSort = (k) => { toggleSort(k); setPage(1) }
   const search = useDebounced(f.search)
   const { data, error, loading, reload } = useLoad(
-    () => api.leads({ ...f, search, productId, page, pageSize: 25 }),
-    [search, f.status, f.priority, f.overdue, productId, page],
+    () => api.leads({ ...f, search, productId, page, pageSize: 25, sort: sort.key, dir: sort.dir }),
+    [search, f.status, f.priority, f.overdue, f.createdDays, f.converted, productId, page, sort.key, sort.dir],
   )
+  const th = (k, label) => <SortTh k={k} sort={sort} onSort={onSort}>{label}</SortTh>
   const [edit, setEdit] = useState(null)
   const [conv, setConv] = useState(null)
   const [adding, setAdding] = useState(false)
@@ -165,11 +173,13 @@ export default function Leads() {
         <select value={f.status} onChange={upd('status')}><option value="">All statuses</option>{meta.leadStatuses.map((s) => <option key={s}>{s}</option>)}</select>
         <select value={f.priority} onChange={upd('priority')}><option value="">All priorities</option>{PRIORITIES.map((s) => <option key={s}>{s}</option>)}</select>
         <select value={f.overdue} onChange={upd('overdue')}><option value="">Any follow-up</option><option value="true">Overdue only</option></select>
+        <select value={f.createdDays} onChange={upd('createdDays')}><option value="">Added any time</option><option value="7">Added in last 7 days</option><option value="30">Added in last 30 days</option></select>
+        <select value={f.converted} onChange={upd('converted')}><option value="">Open leads</option><option value="only">Converted to deals</option><option value="all">Open and converted</option></select>
       </div>
       <ErrorBox error={error} />
       <div className="tbl-wrap">
         <table>
-          <thead><tr><th>Business</th><th>Product</th><th>Source</th><th>Priority</th><th>Status</th><th>Follow-up</th><th>Next action</th><th /></tr></thead>
+          <thead><tr>{th('account', 'Business')}{th('product', 'Product')}{th('source', 'Source')}{th('priority', 'Priority')}{th('status', 'Status')}{th('followUpDate', 'Follow-up')}{th('nextAction', 'Next action')}<th /></tr></thead>
           <tbody>
             {data?.items.map((l) => (
               <tr key={l.id}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, dateStr } from '../api'
 import { useProduct } from '../product.jsx'
+import { SortTh, sortRows, useSort } from '../ui.jsx'
 
 // Server dates are date-only values like 2026-12-02T00:00:00; take the date part as-is (no timezone conversion).
 const iso = (d) => String(d).slice(0, 10)
@@ -8,6 +9,7 @@ const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(
 
 export default function Campaign() {
   const { meta, productId } = useProduct()
+  const [sort, onSort] = useSort({ key: 'date', dir: 'asc' })
   const [info, setInfo] = useState(null)
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
@@ -79,8 +81,8 @@ export default function Campaign() {
         {info.overdue > 0 && <p className="muted">{info.overdue} follow-up{info.overdue === 1 ? ' is' : 's are'} overdue (before today).</p>}
         {info.upcoming.length === 0 ? <p className="muted">Nothing planned from today onwards.</p> : (
           <table>
-            <thead><tr><th>Date</th><th>Follow-ups planned</th></tr></thead>
-            <tbody>{info.upcoming.map((u) => <tr key={u.date}><td>{dateStr(u.date)}{iso(u.date) === iso(info.today) ? ' (today)' : ''}</td><td>{u.count}</td></tr>)}</tbody>
+            <thead><tr><SortTh k="date" sort={sort} onSort={onSort}>Date</SortTh><SortTh k="count" sort={sort} onSort={onSort}>Follow-ups planned</SortTh></tr></thead>
+            <tbody>{sortRows(info.upcoming, sort, { date: (u) => iso(u.date), count: (u) => u.count }).map((u) => <tr key={u.date}><td>{dateStr(u.date)}{iso(u.date) === iso(info.today) ? ' (today)' : ''}</td><td>{u.count}</td></tr>)}</tbody>
           </table>
         )}
       </div>

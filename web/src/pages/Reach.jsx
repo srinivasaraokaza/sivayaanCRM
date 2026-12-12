@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, dateStr } from '../api'
-import { Badge, ErrorBox, Pager, ProductTag, useDebounced, useLoad } from '../ui.jsx'
+import { Badge, ErrorBox, Pager, ProductTag, SortTh, useDebounced, useLoad, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { waLink } from '../util.js'
 import { LeadQrModal, WaFlags } from '../components/QrCode.jsx'
@@ -26,10 +26,13 @@ export default function Reach() {
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(null)
   const [qr, setQr] = useState(null)
+  const [sort, toggleSort] = useSort()
+  const onSort = (k) => { toggleSort(k); setPage(1) }
+  const th = (k, label) => <SortTh k={k} sort={sort} onSort={onSort}>{label}</SortTh>
   const search = useDebounced(q)
   const { data, error, loading, reload } = useLoad(
-    () => api.reach({ channel, productId, search, priority, page, pageSize: 25 }),
-    [channel, productId, search, priority, page],
+    () => api.reach({ channel, productId, search, priority, page, pageSize: 25, sort: sort.key, dir: sort.dir }),
+    [channel, productId, search, priority, page, sort.key, sort.dir],
   )
   const c = data?.counts
 
@@ -66,7 +69,7 @@ export default function Reach() {
       <div className="tbl-wrap">
         <table>
           <thead>
-            <tr><th>Business</th><th>Product</th><th>Priority</th><th>Status</th><th>{channel === 'email' ? 'Email' : 'WhatsApp number'}</th><th>Last contact</th><th>Follow-up</th><th /></tr>
+            <tr>{th('account', 'Business')}{th('product', 'Product')}{th('priority', 'Priority')}{th('status', 'Status')}{th('contact', channel === 'email' ? 'Email' : 'WhatsApp number')}{th('lastContactDate', 'Last contact')}{th('followUpDate', 'Follow-up')}<th /></tr>
           </thead>
           <tbody>
             {data?.items.map((r) => {

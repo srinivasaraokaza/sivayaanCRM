@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 export const Badge = ({ v }) => (v ? <span className={`badge ${String(v).replace(/\s/g, '')}`}>{v}</span> : <span className="muted">—</span>)
 
@@ -71,3 +72,47 @@ export function useLoad(fn, deps) {
 }
 
 export const ErrorBox = ({ error }) => (error ? <div className="err">{error}</div> : null)
+
+/** Column sort state {key, dir}. Clicking the active column flips the direction; another column starts ascending. */
+export function useSort(initial = { key: '', dir: 'asc' }) {
+  const [sort, setSort] = useState(initial)
+  const toggle = (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }))
+  return [sort, toggle, setSort]
+}
+
+/** Sortable column heading with up/down arrows; the arrow for the current direction is highlighted. */
+export function SortTh({ k, sort, onSort, children, className, style }) {
+  const active = sort.key === k
+  const label = typeof children === 'string' ? children : k
+  return (
+    <th className={className} style={style} data-label={label} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className={active ? 'sortbtn on' : 'sortbtn'} onClick={() => onSort(k)} title={`Sort by ${label}`}>
+        <span>{children}</span>
+        <span className="arrows" aria-hidden="true">
+          <span className={active && sort.dir === 'asc' ? 'on' : ''}>▲</span>
+          <span className={active && sort.dir === 'desc' ? 'on' : ''}>▼</span>
+        </span>
+      </button>
+    </th>
+  )
+}
+
+/** Sorts rows in the browser. accessors maps a column key to (row) => value; empty values always go last. */
+export function sortRows(rows, sort, accessors) {
+  const get = accessors[sort.key]
+  if (!rows || !get) return rows
+  const sign = sort.dir === 'desc' ? -1 : 1
+  return rows.map((r, i) => [r, i, get(r)]).sort((a, b) => {
+    const x = a[2], y = b[2]
+    const ex = x == null || x === '', ey = y == null || y === ''
+    if (ex || ey) return ex && ey ? a[1] - b[1] : ex ? 1 : -1
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' })
+    return c !== 0 ? sign * c : a[1] - b[1]
+  }).map((t) => t[0])
+}
+
+/** A dashboard tile that opens the records behind its number: a link (to) or a button (onClick). */
+export function Tile({ to, onClick, title, children }) {
+  if (to) return <Link className="card tile" to={to} title={title}>{children}<span className="tile-go" aria-hidden="true">›</span></Link>
+  return <button type="button" className="card tile" onClick={onClick} title={title}>{children}<span className="tile-go" aria-hidden="true">›</span></button>
+}

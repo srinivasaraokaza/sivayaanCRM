@@ -22,7 +22,7 @@ public class ReachController(CrmDb db) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<object> List(string channel = "whatsapp", int? productId = null, string? search = null, string? priority = null, int page = 1, int pageSize = 25)
+    public async Task<object> List(string channel = "whatsapp", int? productId = null, string? search = null, string? priority = null, string? sort = null, string? dir = null, int page = 1, int pageSize = 25)
     {
         var leads = await db.Leads.AsNoTracking()
             .Where(l => !l.Converted && l.Status != "Unqualified" && (productId == null || l.ProductId == productId))
@@ -63,6 +63,9 @@ public class ReachController(CrmDb db) : ControllerBase
         if (!string.IsNullOrWhiteSpace(search)) q = q.Where(r => r.account.Contains(search, StringComparison.OrdinalIgnoreCase));
         if (!string.IsNullOrEmpty(priority)) q = q.Where(r => r.Priority == priority);
         var ordered = q.OrderBy(r => r.Priority == "Critical" ? 0 : r.Priority == "High" ? 1 : r.Priority == "Medium" ? 2 : 3).ThenBy(r => r.FollowUpDate ?? DateTime.MaxValue).ThenBy(r => r.account).ToList();
+        ordered = Sorting.Apply(ordered, sort, dir, Sorting.Keys(ordered,
+            ("account", r => r.account), ("product", r => r.product), ("priority", r => Sorting.PriorityRank(r.Priority)), ("status", r => r.Status),
+            ("contact", r => channel == "email" ? r.email : r.whatsapp), ("lastContactDate", r => r.LastContactDate), ("followUpDate", r => r.FollowUpDate))).ToList();
         pageSize = Math.Clamp(pageSize, 1, 100);
         return new { total = ordered.Count, page, pageSize, counts, items = ordered.Skip((Math.Max(page, 1) - 1) * pageSize).Take(pageSize) };
     }

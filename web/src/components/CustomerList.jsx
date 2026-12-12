@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, dateStr, money } from '../api'
-import { Badge, ErrorBox, Pager, useDebounced, useLoad } from '../ui.jsx'
+import { Badge, ErrorBox, Pager, SortTh, useDebounced, useLoad, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 
 const TABS = [['', 'All', 'all'], ['Active', 'Active', 'active'], ['At Risk', 'At Risk', 'atRisk'], ['Lost', 'Lost', 'lost']]
@@ -12,8 +12,14 @@ export default function CustomerList({ pageSize = 25, searchable = false, refres
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, toggleSort] = useSort()
+  const onSort = (k) => { toggleSort(k); setPage(1) }
+  const th = (k, label, className) => <SortTh k={k} sort={sort} onSort={onSort} className={className}>{label}</SortTh>
   const search = useDebounced(q)
-  const { data, error, loading } = useLoad(() => api.customers({ productId, status, search, page, pageSize }), [productId, status, search, page, pageSize, refreshKey])
+  const { data, error, loading } = useLoad(
+    () => api.customers({ productId, status, search, page, pageSize, sort: sort.key, dir: sort.dir }),
+    [productId, status, search, page, pageSize, refreshKey, sort.key, sort.dir],
+  )
 
   return (
     <>
@@ -31,7 +37,7 @@ export default function CustomerList({ pageSize = 25, searchable = false, refres
       <ErrorBox error={error} />
       <div className="tbl-wrap">
         <table>
-          <thead><tr><th>Customer</th><th>Status</th><th>Last order</th><th>Days since</th><th>Orders</th><th>Total spent</th></tr></thead>
+          <thead><tr>{th('name', 'Customer')}{th('status', 'Status')}{th('lastOrder', 'Last order')}{th('daysSince', 'Days since', 'num')}{th('orders', 'Orders', 'num')}{th('total', 'Total spent', 'num')}</tr></thead>
           <tbody>
             {data?.items.map((c) => (
               <tr key={c.accountId}>

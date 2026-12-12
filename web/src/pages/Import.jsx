@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Papa from 'papaparse'
 import readExcel from 'read-excel-file/browser'
 import { api } from '../api'
-import { ErrorBox } from '../ui.jsx'
+import { ErrorBox, SortTh, sortRows, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { Link } from 'react-router-dom'
 
@@ -109,6 +109,7 @@ export default function Import() {
   }
 
   const ready = sheets && map.name != null && pid
+  const [previewSort, onPreviewSort] = useSort()
   const product = meta.products.find((p) => String(p.id) === String(pid))
   const issues = (res) => (res.skipped > 0 || res.errors > 0) && (
     <details style={{ marginTop: 8 }}>
@@ -162,9 +163,9 @@ export default function Import() {
           <h3 style={{ marginTop: 16 }}>First rows</h3>
           <div className="tbl-wrap">
             <table>
-              <thead><tr>{FIELDS.filter((f) => map[f.key] != null).map((f) => <th key={f.key}>{f.label}</th>)}</tr></thead>
+              <thead><tr>{FIELDS.filter((f) => map[f.key] != null).map((f) => <SortTh key={f.key} k={f.key} sort={previewSort} onSort={onPreviewSort}>{f.label}</SortTh>)}</tr></thead>
               <tbody>
-                {bodyRows.slice(0, 5).map((r, i) => (
+                {sortRows(bodyRows.slice(0, 5), previewSort, Object.fromEntries(FIELDS.map((f) => [f.key, (r) => cellText(r[map[f.key]])]))).map((r, i) => (
                   <tr key={i}>{FIELDS.filter((f) => map[f.key] != null).map((f) => <td key={f.key}>{cellText(r[map[f.key]])}</td>)}</tr>
                 ))}
               </tbody>

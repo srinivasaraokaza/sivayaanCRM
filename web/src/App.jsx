@@ -57,7 +57,7 @@ function useTableLabels(ref) {
     if (!root) return
     const label = () => {
       root.querySelectorAll('.tbl-wrap table').forEach((t) => {
-        const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim())
+        const heads = [...t.querySelectorAll('thead th')].map((th) => th.dataset.label ?? th.textContent.trim())
         if (!heads.length) return
         t.querySelectorAll('tbody tr').forEach((tr) => {
           let i = 0

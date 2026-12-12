@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { ErrorBox, Pager, useDebounced, useLoad } from '../ui.jsx'
+import { ErrorBox, Pager, SortTh, useDebounced, useLoad, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { ContactModal } from './AccountDetail.jsx'
 
@@ -9,8 +9,14 @@ export default function Contacts() {
   const { productId } = useProduct()
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, toggleSort] = useSort()
+  const onSort = (k) => { toggleSort(k); setPage(1) }
+  const th = (k, label) => <SortTh k={k} sort={sort} onSort={onSort}>{label}</SortTh>
   const search = useDebounced(q)
-  const { data, error, loading, reload } = useLoad(() => api.contacts({ search, productId, page, pageSize: 25 }), [search, productId, page])
+  const { data, error, loading, reload } = useLoad(
+    () => api.contacts({ search, productId, page, pageSize: 25, sort: sort.key, dir: sort.dir }),
+    [search, productId, page, sort.key, sort.dir],
+  )
   const [edit, setEdit] = useState(null)
   const remove = async (c) => {
     if (!confirm(`Delete contact ${c.name}?`)) return
@@ -25,7 +31,7 @@ export default function Contacts() {
       <ErrorBox error={error} />
       <div className="tbl-wrap">
         <table>
-          <thead><tr><th>Name</th><th>Title</th><th>Business</th><th>Phone</th><th>Email</th><th>Decision maker</th><th /></tr></thead>
+          <thead><tr>{th('name', 'Name')}{th('title', 'Title')}{th('account', 'Business')}{th('phone', 'Phone')}{th('email', 'Email')}{th('decisionMaker', 'Decision maker')}<th /></tr></thead>
           <tbody>
             {data?.items.map((c) => (
               <tr key={c.id}>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { Badge, ErrorBox, Modal, Pager, ProductTag, useDebounced, useLoad } from '../ui.jsx'
+import { Badge, ErrorBox, Modal, Pager, ProductTag, SortTh, useDebounced, useLoad, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { parseCoords } from '../util.js'
 import MapLinks from '../components/MapLinks.jsx'
@@ -66,15 +66,21 @@ export function AccountModal({ account, onClose, onSaved }) {
 
 export default function Accounts() {
   const { meta, productId } = useProduct()
-  const [f, setF] = useState({ search: '', industry: '', band: '', website: '', sort: '' })
+  const [f, setF] = useState({ search: '', industry: '', band: '', website: '' })
   const [page, setPage] = useState(1)
   const [adding, setAdding] = useState(false)
+  // Column headings and the Sort menu share one sort; empty = highest opportunity first.
+  const [sort, toggleSort, setSort] = useSort()
+  const onSort = (k) => { toggleSort(k); setPage(1) }
   const search = useDebounced(f.search)
   const { data, error, loading } = useLoad(
-    () => api.accounts({ ...f, search, productId, page, pageSize: 25 }),
-    [search, f.industry, f.band, f.website, f.sort, productId, page],
+    () => api.accounts({ ...f, search, productId, page, pageSize: 25, sort: sort.key, dir: sort.dir }),
+    [search, f.industry, f.band, f.website, productId, page, sort.key, sort.dir],
   )
   const upd = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPage(1) }
+  const MENU = { '': 'Sort: opportunity', name: 'Name', maturity: 'Lowest maturity', distance: 'Nearest' }
+  const menuValue = sort.key in MENU && sort.dir === 'asc' ? sort.key : 'column'
+  const th = (k, label, className) => <SortTh k={k} sort={sort} onSort={onSort} className={className}>{label}</SortTh>
   const byId = Object.fromEntries(meta.products.map((p) => [p.id, p]))
   const anyIntel = data?.items.some((a) => a.tier)
   return (
@@ -85,12 +91,15 @@ export default function Accounts() {
         <select value={f.industry} onChange={upd('industry')}><option value="">All industries</option>{meta.industries.map((c) => <option key={c}>{c}</option>)}</select>
         <select value={f.band} onChange={upd('band')}><option value="">Any opportunity score</option>{['Priority', 'High', 'Moderate', 'Low'].map((c) => <option key={c}>{c}</option>)}</select>
         <select value={f.website} onChange={upd('website')}><option value="">Website: any</option><option value="none">No website</option><option value="has">Has website</option></select>
-        <select value={f.sort} onChange={upd('sort')}><option value="">Sort: opportunity</option><option value="name">Name</option><option value="maturity">Lowest maturity</option><option value="distance">Nearest</option></select>
+        <select value={menuValue} onChange={(e) => { setSort({ key: e.target.value, dir: 'asc' }); setPage(1) }}>
+          {Object.entries(MENU).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {menuValue === 'column' && <option value="column" disabled>Sort: by column</option>}
+        </select>
       </div>
       <ErrorBox error={error} />
       <div className="tbl-wrap">
         <table>
-          <thead><tr><th>Business</th><th>Industry</th><th>Products</th>{anyIntel && <><th>Opportunity</th><th>Maturity</th><th>Top recommendation</th></>}<th>Deals</th></tr></thead>
+          <thead><tr>{th('name', 'Business')}{th('industry', 'Industry')}{th('products', 'Products')}{anyIntel && <>{th('opportunity', 'Opportunity')}{th('maturity', 'Maturity')}{th('recommendation', 'Top recommendation')}</>}{th('deals', 'Deals', 'num')}</tr></thead>
           <tbody>
             {data?.items.map((a) => (
               <tr key={a.id}>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, money } from '../api'
-import { ErrorBox, Modal, ProductTag, useLoad } from '../ui.jsx'
+import { ErrorBox, Modal, ProductTag, SortTh, sortRows, useLoad, useSort } from '../ui.jsx'
 import { useProduct } from '../product.jsx'
 import { FlyerQrModal, WhatsAppSettings } from '../components/QrCode.jsx'
 
@@ -45,6 +45,12 @@ function ProductModal({ product, onClose, onSaved }) {
 export default function Products() {
   const { reloadMeta } = useProduct()
   const { data, error, reload } = useLoad(() => api.products(), [])
+  const [sort, onSort] = useSort()
+  const th = (k, label, className) => <SortTh k={k} sort={sort} onSort={onSort} className={className}>{label}</SortTh>
+  const rows = sortRows(data, sort, {
+    name: (p) => p.name, industry: (p) => p.industry, defaultDealValue: (p) => p.defaultDealValue,
+    leads: (p) => p.leads, deals: (p) => p.deals, isActive: (p) => (p.isActive ? 0 : 1),
+  })
   const [modal, setModal] = useState(null)
   const [flyer, setFlyer] = useState(null)
   const [err, setErr] = useState(null)
@@ -61,9 +67,9 @@ export default function Products() {
       <WhatsAppSettings />
       <div className="tbl-wrap">
         <table>
-          <thead><tr><th>Product</th><th>Industry</th><th>Default deal</th><th>Leads</th><th>Deals</th><th>Status</th><th /></tr></thead>
+          <thead><tr>{th('name', 'Product')}{th('industry', 'Industry')}{th('defaultDealValue', 'Default deal', 'num')}{th('leads', 'Leads', 'num')}{th('deals', 'Deals', 'num')}{th('isActive', 'Status')}<th /></tr></thead>
           <tbody>
-            {data?.map((p) => (
+            {rows?.map((p) => (
               <tr key={p.id}>
                 <td><ProductTag name={p.name} color={p.color} /> <span className="muted">{p.code}</span><div className="muted">{p.description}</div></td>
                 <td>{p.industry}</td><td className="num">{money(p.defaultDealValue)}</td>

@@ -104,7 +104,16 @@ table { width: 100%; border-collapse: collapse; }
 td.num { font-variant-numeric: tabular-nums; }
 /* Card rows are phone-only (labels come from the column headings, set in App.jsx). */
 @media (max-width: 639.98px) {
-  .tbl-wrap table thead { display: none; }
+  /* On phones the sortable headings become a row of "Sort" chips above the cards. */
+  .tbl-wrap table thead { display: block; margin-bottom: 8px; }
+  .tbl-wrap table thead:not(:has(th[aria-sort])) { display: none; }
+  .tbl-wrap thead tr { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; background: none; border: 0; border-radius: 0; padding: 0 0 2px; margin: 0; }
+  .tbl-wrap thead tr::-webkit-scrollbar { display: none; }
+  .tbl-wrap thead tr::before { content: "Sort"; flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tbl-wrap thead th { display: none; padding: 0; border: 0; background: none; }
+  .tbl-wrap thead th[aria-sort] { display: block; flex-shrink: 0; }
+  .tbl-wrap thead th button.sortbtn { padding: 7px 11px; border: 1px solid var(--line); border-radius: 18px; background: #fff; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .tbl-wrap thead th button.sortbtn.on { border-color: var(--brand); color: var(--brand); font-weight: 600; }
   .tbl-wrap table, .tbl-wrap tbody, .tbl-wrap tr, .tbl-wrap td { display: block; }
   .tbl-wrap tr { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
   .tbl-wrap td { padding: 4px 0; border: 0; max-width: none !important; }
@@ -266,8 +275,20 @@ details summary { cursor: pointer; min-height: 32px; }
 @media (max-width: 800px) { .side .signout { position: static; width: 100%; } }
 
 /* Sortable table headers */
-th button.sortbtn { all: unset; cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; }
-th button.sortbtn:hover { text-decoration: underline; }
+/* Sortable column headings: label plus up/down arrows; the active direction is highlighted. */
+th button.sortbtn { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; white-space: nowrap; }
+th button.sortbtn:hover, th button.sortbtn.on { color: var(--text); }
+th button.sortbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+th.num button.sortbtn { flex-direction: row; }
+.arrows { display: inline-flex; flex-direction: column; font-size: 8px; line-height: 8px; color: #b8c0cc; }
+.arrows .on { color: var(--brand); }
+
+/* Clickable tiles: open the records behind the number. */
+.card.tile { position: relative; display: block; width: 100%; min-height: 0; text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 28px 12px 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.card.tile:hover { border-color: var(--brand); background: var(--panel); box-shadow: 0 2px 10px rgba(31, 79, 216, .12); text-decoration: none; }
+.card.tile:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tile-go { position: absolute; top: 8px; right: 12px; font-size: 20px; line-height: 1; color: var(--muted); }
+.card.tile:hover .tile-go { color: var(--brand); }
 
 /* Clickable report numbers and wide detail window */
 button.numbtn { all: unset; cursor: pointer; color: var(--brand); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
