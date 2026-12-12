@@ -50,6 +50,26 @@ function LeadsTable({ productId, refreshKey }) {
   )
 }
 
+function VisitSnapshot({ productId }) {
+  const { data, error } = useLoad(() => api.visitReport({ productId, period: 'day' }), [productId])
+  if (error) return <ErrorBox error={error} />
+  if (!data) return <p className="muted">Loading…</p>
+  const s = data.summary
+  const cols = [['Today', s.today], ['This week', s.week], ['This month', s.month], ['All time', s.total]]
+  return (
+    <div className="tbl-wrap">
+      <table>
+        <thead><tr><th />{cols.map(([l]) => <th key={l} className="num">{l}</th>)}</tr></thead>
+        <tbody>
+          {[['Facilities visited', 'facilities'], ['Qualified leads', 'qualified'], ['Unqualified leads', 'unqualified'], ['Expressed interest', 'interested'], ['Requested a demo', 'demo']].map(([label, k]) => (
+            <tr key={k}><td>{label}</td>{cols.map(([l, c]) => <td key={l} className="num">{c[k]}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const { productId, product } = useProduct()
   const [tick, setTick] = useState(0)
@@ -76,6 +96,10 @@ export default function Dashboard() {
           {d.followUpsOverdue > 0 && <div style={{ color: 'var(--bad)', fontSize: 12 }}>+ {d.followUpsOverdue} overdue</div>}
         </a>
       </div>
+
+      <Section title="Field visits" action={<Link to="/visits">Full visit report →</Link>}>
+        <VisitSnapshot productId={productId} />
+      </Section>
 
       {!productId && (
         <Section title="By product">

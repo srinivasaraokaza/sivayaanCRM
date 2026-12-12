@@ -36,6 +36,7 @@ export const api = {
   setCampaignStart: (startDate) => request('PUT', '/api/campaign/start', { startDate }),
   postponeFollowUps: (b) => request('POST', '/api/campaign/postpone', b),
   resetCampaign: () => request('POST', '/api/campaign/reset'),
+  visitReport: (p) => request('GET', `/api/reports/visits${qs(p)}`),
   login: (username, password) => request('POST', '/api/auth/login', { username, password }),
   meta: () => request('GET', '/api/meta'),
   dashboard: (productId) => request('GET', `/api/dashboard${qs({ productId })}`),
