@@ -6,7 +6,7 @@ export const ProductTag = ({ name, color }) => (
   <span className="badge" style={{ background: `${color}22`, color, fontWeight: 600 }}>{name}</span>
 )
 
-export function Modal({ title, onClose, children }) {
+export function Modal({ title, onClose, wide, children }) {
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', h)
@@ -14,7 +14,7 @@ export function Modal({ title, onClose, children }) {
   }, [onClose])
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={title}>
+      <div className={wide ? 'modal wide' : 'modal'} role="dialog" aria-label={title}>
         <h3>{title}</h3>
         {children}
       </div>

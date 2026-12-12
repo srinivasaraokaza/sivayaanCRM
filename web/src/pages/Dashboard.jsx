@@ -10,6 +10,7 @@ import CustomerList from '../components/CustomerList.jsx'
 import FollowUps from '../components/FollowUps.jsx'
 import { NewLeadModal } from './Leads.jsx'
 import MapLinks from '../components/MapLinks.jsx'
+import { DrillModal, Num } from '../components/VisitDrill.jsx'
 
 const matOrder = ['Absent', 'Basic', 'Developing', 'Established', 'Advanced']
 
@@ -51,6 +52,7 @@ function LeadsTable({ productId, refreshKey }) {
 }
 
 function VisitSnapshot({ productId }) {
+  const [drill, setDrill] = useState(null)
   const { data, error } = useLoad(() => api.visitReport({ productId, period: 'day' }), [productId])
   if (error) return <ErrorBox error={error} />
   if (!data) return <p className="muted">Loading…</p>
@@ -61,11 +63,12 @@ function VisitSnapshot({ productId }) {
       <table>
         <thead><tr><th />{cols.map(([l]) => <th key={l} className="num">{l}</th>)}</tr></thead>
         <tbody>
-          {[['Facilities visited', 'facilities'], ['Qualified leads', 'qualified'], ['Unqualified leads', 'unqualified'], ['Expressed interest', 'interested'], ['Requested a demo', 'demo']].map(([label, k]) => (
-            <tr key={k}><td>{label}</td>{cols.map(([l, c]) => <td key={l} className="num">{c[k]}</td>)}</tr>
+          {[['Facilities visited', 'facilities', 'facilities'], ['Qualified leads', 'qualified', 'qualified'], ['Unqualified leads', 'unqualified', 'unqualified'], ['Expressed interest', 'INTERESTED', 'interested'], ['Requested a demo', 'DEMO', 'demo']].map(([label, metric, k]) => (
+            <tr key={k}><td>{label}</td>{cols.map(([l, c]) => <td key={l} className="num"><Num v={c[k]} onOpen={() => setDrill({ label, metric, from: c.from, to: c.to, period: l })} /></td>)}</tr>
           ))}
         </tbody>
       </table>
+      {drill && <DrillModal drill={drill} productId={productId} onClose={() => setDrill(null)} />}
     </div>
   )
 }
