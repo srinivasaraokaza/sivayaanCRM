@@ -35,6 +35,21 @@ export default function Reach() {
     [channel, productId, search, priority, page, sort.key, sort.dir],
   )
   const c = data?.counts
+  const { data: cloud, reload: reloadCloud } = useLoad(() => api.cloudStatus(), [])
+  const [notice, setNotice] = useState(null)
+
+  // Send the approved WhatsApp template through the Cloud API (no phone app involved).
+  const sendCloud = async (rows) => {
+    const names = rows.length === 1 ? rows[0].account : `${rows.length} leads`
+    if (!window.confirm(`Send the WhatsApp marketing message to ${names} now?`)) return
+    setBusy(rows.length === 1 ? rows[0].leadId : 'bulk'); setNotice(null)
+    try {
+      const res = await api.cloudSend(rows.map((r) => r.leadId))
+      const failed = res.results.filter((x) => !x.ok)
+      setNotice({ ok: res.sent, failed, left: res.dailyLimit - res.sentToday })
+      setErr(null); reload(); reloadCloud()
+    } catch (x) { setErr(x.message) } finally { setBusy(null) }
+  }
 
   const sent = async (r) => {
     setBusy(r.leadId)
@@ -66,6 +81,22 @@ export default function Reach() {
         </select>
       </div>
       <ErrorBox error={error || err} />
+      {channel === 'whatsapp' && cloud && !cloud.configured && (
+        <p className="muted">Messages open in the WhatsApp app. To send from the WhatsApp Cloud API instead, set <code>WhatsApp:Cloud:PhoneNumberId</code>, <code>AccessToken</code> and a template on the server.</p>
+      )}
+      {channel === 'whatsapp' && cloud?.configured && (
+        <p className="muted">
+          Sending through the WhatsApp Cloud API with approved templates ({cloud.templates.map((t) => `${t.product}: ${t.template}`).join(', ') || 'none set up'}).
+          Sent today: {cloud.sentToday} of {cloud.dailyLimit}.{' '}
+          <button className="sm" disabled={busy != null || !data?.items.length} onClick={() => sendCloud(data.items)}>Send to all {data?.items.length ?? 0} on this page</button>
+        </p>
+      )}
+      {notice && (
+        <div className="panel" style={{ marginBottom: 10 }}>
+          <b>{notice.ok} sent{notice.failed.length ? `, ${notice.failed.length} not sent` : ''}.</b> {notice.left} messages left today.
+          {notice.failed.map((f) => <div key={f.leadId} className="muted">{f.account}: {f.message}</div>)}
+        </div>
+      )}
       <div className="tbl-wrap">
         <table>
           <thead>
@@ -89,7 +120,12 @@ export default function Reach() {
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {channel === 'email'
                       ? <a className="btn wa" style={{ background: 'var(--brand)', borderColor: 'var(--brand)' }} href={mailto(r)}>Send email</a>
-                      : <a className="btn wa" href={link} target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>}{' '}
+                      : cloud?.configured
+                        ? <>
+                            <button className="wa" disabled={busy != null} onClick={() => sendCloud([r])} title="Send the approved WhatsApp template from the business number">Send WhatsApp</button>{' '}
+                            <a className="btn sm" href={link} target="_blank" rel="noopener noreferrer" title="Open a chat in the WhatsApp app instead">Chat</a>
+                          </>
+                        : <a className="btn wa" href={link} target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>}{' '}
                     <button className="sm" onClick={() => setQr(r.leadId)} title="Show a WhatsApp QR code for this facility to scan">QR</button>{' '}
                     <button className="sm" disabled={busy === r.leadId} onClick={() => sent(r)} title="Log that you contacted them and schedule the next follow-up in 3 days">Mark sent</button>
                   </td>

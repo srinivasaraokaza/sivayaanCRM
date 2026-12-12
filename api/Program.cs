@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using SivayaanCrm.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddHttpClient();
 builder.Services.AddControllers().AddJsonOptions(o =>
 {
     o.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;

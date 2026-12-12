@@ -52,6 +52,19 @@ Rows with no name or an invalid email are rejected and listed. Up to 5,000 rows 
 - **Digital reach** (`/reach`): open leads you can contact without visiting, in two tabs. **WhatsApp** lists leads with a mobile number (10 digits starting 6-9; landlines can't use WhatsApp) with a *Message on WhatsApp* button that opens a ready-made chat. **Email** lists leads with an email address (on the account or a contact) with a *Send email* button that opens a pre-filled message in your mail app. *Mark sent* logs the contact and schedules the next follow-up in 3 days. Leads with neither are counted so you know they need a visit or call. Emails come from account/contact records, the spreadsheet import, or the *Their email* field on the visit form.
 - **Accounts / Contacts / Import leads / Products** as described above.
 
+## Sending WhatsApp marketing messages (Cloud API)
+Digital reach → WhatsApp shows **Send WhatsApp** per lead and **Send to all on this page** once the server has these settings (in `appsettings.Production.json`, or env vars such as `WhatsApp__Cloud__AccessToken`):
+
+```json
+"WhatsApp": { "Cloud": {
+  "PhoneNumberId": "<from WhatsApp Manager > Phone numbers>",
+  "AccessToken": "<permanent system-user token>",
+  "DailyLimit": 200,
+  "Templates": { "HMS": { "Name": "hms_introduction", "Language": "en", "HeaderImageUrl": "https://.../brochure.jpg" } }
+} }
+```
+The template must be approved by Meta. Its one body variable {{1}} is filled with the business name; if it has an image header, give a public `HeaderImageUrl` (or `HeaderMediaId`). Key = product code; `Default` is the fallback. Each send is logged on the account, moves the lead to Contacted and sets the next follow-up in 3 days. Leads that replied STOP, customers, and leads messaged in the last 24 hours are skipped. Optional `BaseUrl` and `ApiVersion` (default v21.0) exist for testing.
+
 ## WhatsApp QR codes and consent
 Set the **WhatsApp business number** (the number your WhatsApp agent runs on) on the **Products** page, under *WhatsApp settings*.
 

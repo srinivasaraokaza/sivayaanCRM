@@ -299,3 +299,6 @@ button.numbtn:hover { color: var(--brand-d); }
 /* Visit report summary groups */
 tr.grouprow td { background: #f8f9fc; }
 tr.totalrow td { border-top: 2px solid var(--line); }
+
+button.wa { background: #1ebe57; border-color: #1ebe57; color: #fff; font-weight: 600; }
+button.wa:hover:not(:disabled) { background: #18a34a; }
