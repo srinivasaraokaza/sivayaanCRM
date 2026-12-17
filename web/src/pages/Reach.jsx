@@ -38,7 +38,7 @@ export default function Reach() {
   const { data: cloud, reload: reloadCloud } = useLoad(() => api.cloudStatus(), [])
   const [notice, setNotice] = useState(null)
 
-  // Send the approved WhatsApp template through the Cloud API (no phone app involved).
+  // Send the approved WhatsApp template through SivaCom (no phone app involved).
   const sendCloud = async (rows) => {
     const names = rows.length === 1 ? rows[0].account : `${rows.length} leads`
     if (!window.confirm(`Send the WhatsApp marketing message to ${names} now?`)) return
@@ -82,11 +82,11 @@ export default function Reach() {
       </div>
       <ErrorBox error={error || err} />
       {channel === 'whatsapp' && cloud && !cloud.configured && (
-        <p className="muted">Messages open in the WhatsApp app. To send from the WhatsApp Cloud API instead, set <code>WhatsApp:Cloud:PhoneNumberId</code>, <code>AccessToken</code> and a template on the server.</p>
+        <p className="muted">Messages open in the WhatsApp app. To send from the business number instead, set the <code>SivaCom</code> section (BaseUrl, ClientId, KeyId, Secret) on the server.</p>
       )}
       {channel === 'whatsapp' && cloud?.configured && (
         <p className="muted">
-          Sending through the WhatsApp Cloud API with approved templates ({cloud.templates.map((t) => `${t.product}: ${t.template}`).join(', ') || 'none set up'}).
+          Sending from the business number through SivaCom, with each product's approved marketing template.
           Sent today: {cloud.sentToday} of {cloud.dailyLimit}.{' '}
           <button className="sm" disabled={busy != null || !data?.items.length} onClick={() => sendCloud(data.items)}>Send to all {data?.items.length ?? 0} on this page</button>
         </p>
