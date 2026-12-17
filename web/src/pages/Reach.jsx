@@ -22,6 +22,7 @@ export default function Reach() {
   const [channel, setChannel] = useState('whatsapp')
   const [q, setQ] = useState('')
   const [priority, setPriority] = useState('')
+  const [sentFilter, setSentFilter] = useState('')
   const [page, setPage] = useState(1)
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(null)
@@ -31,8 +32,8 @@ export default function Reach() {
   const th = (k, label) => <SortTh k={k} sort={sort} onSort={onSort}>{label}</SortTh>
   const search = useDebounced(q)
   const { data, error, loading, reload } = useLoad(
-    () => api.reach({ channel, productId, search, priority, page, pageSize: 25, sort: sort.key, dir: sort.dir }),
-    [channel, productId, search, priority, page, sort.key, sort.dir],
+    () => api.reach({ channel, productId, search, priority, sent: sentFilter, page, pageSize: 25, sort: sort.key, dir: sort.dir }),
+    [channel, productId, search, priority, sentFilter, page, sort.key, sort.dir],
   )
   const c = data?.counts
   const { data: cloud, reload: reloadCloud } = useLoad(() => api.cloudStatus(), [])
@@ -41,7 +42,9 @@ export default function Reach() {
   // Send the approved WhatsApp template through SivaCom (no phone app involved).
   const sendCloud = async (rows) => {
     const names = rows.length === 1 ? rows[0].account : `${rows.length} leads`
-    if (!window.confirm(`Send the WhatsApp marketing message to ${names} now?`)) return
+    const again = rows.filter((r) => r.sentAt).length
+    const extra = again ? `\n\n${again === 1 ? 'This one was' : `${again} of these were`} already messaged before.` : ''
+    if (!window.confirm(`Send the WhatsApp marketing message to ${names} now?${extra}`)) return
     setBusy(rows.length === 1 ? rows[0].leadId : 'bulk'); setNotice(null)
     try {
       const res = await api.cloudSend(rows.map((r) => r.leadId))
@@ -70,7 +73,7 @@ export default function Reach() {
       </div>
       {c && (
         <p className="muted" style={{ marginTop: 0 }}>
-          {c.total} open leads: {c.whatsapp} on WhatsApp · {c.email} by email · {c.both} on both · <b>{c.neither}</b> have neither
+          {c.total} open leads: {c.whatsapp} on WhatsApp ({c.messaged} {channel === 'email' ? 'emailed' : 'already messaged'}) · {c.email} by email · {c.both} on both · <b>{c.neither}</b> have neither
           {c.landlineOnly > 0 && ` (${c.landlineOnly} only have a landline)`} — those need a visit or a call.
         </p>
       )}
@@ -78,6 +81,11 @@ export default function Reach() {
         <input placeholder="Search business…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} />
         <select value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1) }}>
           <option value="">Any priority</option>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+        </select>
+        <select value={sentFilter} onChange={(e) => { setSentFilter(e.target.value); setPage(1) }}>
+          <option value="">{channel === 'email' ? 'Emailed or not' : 'Messaged or not'}</option>
+          <option value="no">Not messaged yet</option>
+          <option value="yes">Already messaged</option>
         </select>
       </div>
       <ErrorBox error={error || err} />
@@ -100,7 +108,7 @@ export default function Reach() {
       <div className="tbl-wrap">
         <table>
           <thead>
-            <tr>{th('account', 'Business')}{th('product', 'Product')}{th('priority', 'Priority')}{th('status', 'Status')}{th('contact', channel === 'email' ? 'Email' : 'WhatsApp number')}{th('lastContactDate', 'Last contact')}{th('followUpDate', 'Follow-up')}<th /></tr>
+            <tr>{th('account', 'Business')}{th('product', 'Product')}{th('priority', 'Priority')}{th('status', 'Status')}{th('sentAt', channel === 'email' ? 'Emailed' : 'WhatsApp sent')}{th('contact', channel === 'email' ? 'Email' : 'WhatsApp number')}{th('lastContactDate', 'Last contact')}{th('followUpDate', 'Follow-up')}<th /></tr>
           </thead>
           <tbody>
             {data?.items.map((r) => {
@@ -115,6 +123,11 @@ export default function Reach() {
                     {channel === 'email' ? r.email : `+91 ${r.whatsapp}`}
                     {(channel === 'email' ? r.emailContact : r.whatsappContact) && <div className="muted">{channel === 'email' ? r.emailContact : r.whatsappContact}</div>}
                   </td>
+                  <td>
+                    {r.sentAt
+                      ? <><span className="badge Won" title={`${r.sentCount} time(s), last ${dateStr(r.sentAt)}`}>✓ Sent {dateStr(r.sentAt)}</span>{r.sentCount > 1 && <div className="muted">{r.sentCount} times</div>}</>
+                      : <span className="muted">Not yet</span>}
+                  </td>
                   <td>{r.lastContactDate ? dateStr(r.lastContactDate) : <span className="muted">never</span>}</td>
                   <td>{dateStr(r.followUpDate)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
@@ -122,7 +135,7 @@ export default function Reach() {
                       ? <a className="btn wa" style={{ background: 'var(--brand)', borderColor: 'var(--brand)' }} href={mailto(r)}>Send email</a>
                       : cloud?.configured
                         ? <>
-                            <button className="wa" disabled={busy != null} onClick={() => sendCloud([r])} title="Send the approved WhatsApp template from the business number">Send WhatsApp</button>{' '}
+                            <button className="wa" disabled={busy != null} onClick={() => sendCloud([r])} title="Send the approved WhatsApp template from the business number">{r.sentAt ? 'Send again' : 'Send WhatsApp'}</button>{' '}
                             <a className="btn sm" href={link} target="_blank" rel="noopener noreferrer" title="Open a chat in the WhatsApp app instead">Chat</a>
                           </>
                         : <a className="btn wa" href={link} target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>}{' '}
@@ -133,7 +146,7 @@ export default function Reach() {
               )
             })}
             {!loading && data?.items.length === 0 && (
-              <tr><td colSpan="8" className="muted">
+              <tr><td colSpan="9" className="muted">
                 {channel === 'email'
                   ? 'No lead has an email address yet. Add one on the account page (Edit) or a contact, enter it when you record a visit, or import a spreadsheet with an Email column.'
                   : 'No leads with a WhatsApp-capable mobile number match.'}
